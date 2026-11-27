@@ -1,16 +1,6 @@
-/* =====================================================================
-   AYA ELAGHA PORTFOLIO — Cloud & Security Configuration
-   ---------------------------------------------------------------------
-   يمكنك لصق بيانات Supabase هنا ليعمل الربط السحابي تلقائياً لكل الزوار،
-   أو إدخالها من داخل لوحة التحكم (قسم الإعدادات).
-   ===================================================================== */
 window.AYA_CONFIG = {
-  // مثال: "https://xxxxxxxxxxxx.supabase.co"
-  supabaseUrl: "",
-  // مفتاح anon public من إعدادات API في Supabase
-  supabaseAnonKey: "",
-  // اسم مجلد الصور في Supabase Storage
+  supabaseUrl: "https://uzorxcowgrxpinzglosi.supabase.co",
+  supabaseAnonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV6b3J4Y293Z3J4cGluemdsb3NpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NzE0NzgsImV4cCI6MjExMTM0NzQ3OH0.GefWr8uFOHXHVa_j9JrOBzJ1fEo3XHrBYd10nq0dGfc",
   storageBucket: "portfolio-images",
-  // كلمة المرور الافتراضية للدخول للوحة التحكم (يمكنك تغييرها من داخل اللوحة)
   defaultPassword: "aya2026"
 };
