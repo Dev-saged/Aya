@@ -86,13 +86,12 @@
       { transform: `scale(${cover})` }
     ], { duration: 620, easing: "cubic-bezier(.6,0,.4,1)" }).finished;
 
-    // ACT 3 · Custom Aya N. Elagha logo reveals dramatically in calligraphy sweep + shimmer
-    logoWrap.style.opacity = 1;
+    // ACT 3 · Custom Aya N. Elagha logo reveals smoothly across all iOS/Android browsers + shimmer
     await A(logoWrap, [
-      { clipPath: "inset(0 0 100% 0)", transform: "scale(.92) translateY(10px)" },
-      { clipPath: "inset(0 0 0% 0)", transform: "scale(1.03) translateY(0)", offset: 0.78 },
-      { clipPath: "inset(0 0 0% 0)", transform: "scale(1) translateY(0)" }
-    ], { duration: 1050, easing: "cubic-bezier(.35,0,.2,1)" }).finished;
+      { opacity: 0, transform: "scale(.76) translateY(16px)" },
+      { opacity: 1, transform: "scale(1.04) translateY(-2px)", offset: 0.72 },
+      { opacity: 1, transform: "scale(1) translateY(0)" }
+    ], { duration: 900, easing: "cubic-bezier(.22,1,.36,1)" }).finished;
 
     A(shimmer, [
       { transform: "translateX(-130%)" },
@@ -131,7 +130,7 @@
   function finish() {
     if (done) return;
     done = true;
-    try { sessionStorage.setItem("aya-intro-v3", "1"); } catch (_) {}
+    try { sessionStorage.setItem("aya-intro-v4", "1"); } catch (_) {}
     el.classList.add("out");
     setTimeout(() => {
       el.remove();

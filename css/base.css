@@ -53,14 +53,19 @@ img{display:block;max-width:100%}
 :focus-visible{outline:2px solid var(--gold-2);outline-offset:3px;border-radius:10px}
 
 .mono{
-  font-family:var(--f-mono);font-size:11px;letter-spacing:.16em;
-  text-transform:uppercase;color:var(--gold);opacity:.85;
+  font-family:var(--f-mono);font-size:11.5px;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--gold);opacity:.9;
 }
-:root[lang="ar"] .mono{letter-spacing:.04em}
+:root[lang="ar"] .mono{
+  font-family:var(--f-body);font-size:13.5px;font-weight:600;
+  letter-spacing:0;text-transform:none;color:var(--gold-2);opacity:.95;
+}
+:root[lang="ar"] em{font-style:normal}
 
 .gold-text{
   background:var(--gold-grad);
   -webkit-background-clip:text;background-clip:text;color:transparent;
+  display:inline-block;padding-block:2px;
 }
 
 /* Ambient grain & drifting Burgundy/Rose-Gold luxury glow */

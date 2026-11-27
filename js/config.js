@@ -1,6 +1,13 @@
+/* =====================================================================
+   AYA ELAGHA PORTFOLIO — Cloud & Security Configuration (v3)
+   ---------------------------------------------------------------------
+   يدعم مفتاح Publishable الجديد (sb_publishable_...) ومفتاح anon (eyJ...).
+   ضع المفتاح هنا ليعمل الموقع لكل الزوار من أي جهاز بشكل دائم.
+   ===================================================================== */
 window.AYA_CONFIG = {
   supabaseUrl: "https://uzorxcowgrxpinzglosi.supabase.co",
-  supabaseAnonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV6b3J4Y293Z3J4cGluemdsb3NpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NzE0NzgsImV4cCI6MjExMTM0NzQ3OH0.GefWr8uFOHXHVa_j9JrOBzJ1fEo3XHrBYd10nq0dGfc",
+  // الصق هنا مفتاح Publishable key (sb_publishable_...) أو مفتاح anon (eyJ...)
+  supabaseAnonKey: "",
   storageBucket: "portfolio-images",
   defaultPassword: "aya2026"
 };

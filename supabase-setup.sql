@@ -1,14 +1,19 @@
 -- =====================================================================
--- AYA ELAGHA PORTFOLIO — Supabase Free Backend Setup v3 (Airtight RLS)
+-- AYA ELAGHA PORTFOLIO — Supabase Free Backend Setup v4 (Fixes Error 42501)
 -- الصق هذا الكود كاملاً في Supabase -> SQL Editor -> اضغط Run
 -- =====================================================================
 
--- 1. جدول حفظ كامل بيانات الموقع
+-- 1. منح صلاحيات الـ Schema والجدول للأدوار (يحل خطأ 401 / 42501 نهائياً)
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+
+-- 2. إنشاء جدول حفظ كامل بيانات الموقع
 CREATE TABLE IF NOT EXISTS public.portfolio_state (
   id TEXT PRIMARY KEY,
   data JSONB NOT NULL,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.portfolio_state TO anon, authenticated;
 
 ALTER TABLE public.portfolio_state ENABLE ROW LEVEL SECURITY;
 
@@ -25,7 +30,7 @@ CREATE POLICY "Public write portfolio"
   USING (true)
   WITH CHECK (true);
 
--- 2. مجلد تخزين الصور العام (Storage Bucket)
+-- 3. مجلد تخزين الصور العام (Storage Bucket) + صلاحياته الكاملة
 INSERT INTO storage.buckets (id, name, public)
 VALUES ('portfolio-images', 'portfolio-images', true)
 ON CONFLICT (id) DO UPDATE SET public = true;
@@ -54,3 +59,6 @@ CREATE POLICY "Public delete images"
   ON storage.objects FOR DELETE
   TO anon, authenticated
   USING (bucket_id = 'portfolio-images');
+
+-- 4. تحديث كاش PostgREST فوراً
+NOTIFY pgrst, 'reload schema';
