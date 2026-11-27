@@ -1,5 +1,5 @@
 /* =====================================================================
-   AYA ELAGHA STUDIO — Full CMS Admin Controller
+   AYA ELAGHA STUDIO — Full CMS Admin Controller v3 (Confirmed Cloud Sync)
    ===================================================================== */
 (() => {
   const Store = window.AYAStore;
@@ -10,7 +10,8 @@
   const AUTH_LOCAL = "aya_admin_auth_l";
 
   let state = Store.resetDefaults();
-  let source = "local";
+  let stateReady = false;
+  let lastSavedAt = null;
   let projFilter = "all";
   let editingProjId = null;
   let editingCatSlug = null;
@@ -23,36 +24,63 @@
     t.classList.toggle("bad", bad);
     t.classList.add("show");
     clearTimeout(tt);
-    tt = setTimeout(() => t.classList.remove("show"), 2800);
+    tt = setTimeout(() => t.classList.remove("show"), bad ? 4600 : 2800);
   };
 
-  /* ---------- Save Helper ---------- */
-  async function persist(msg = "تم الحفظ بنجاح ✦") {
+  function fmtTime(iso) {
+    if (!iso) return "";
     try {
-      const res = await Store.saveState(state);
-      source = res.saved;
-      updateSyncBadge();
-      toast(res.saved === "cloud" ? `${msg} (سحابي)` : msg);
-    } catch (err) {
-      toast(err.message || "تم الحفظ محلياً، تعذّرت المزامنة السحابية.", true);
+      return new Intl.DateTimeFormat("ar", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date(iso));
+    } catch (_) {
+      return "";
     }
   }
 
-  function updateSyncBadge() {
+  /* ---------- Confirmed Cloud Save Helper ---------- */
+  async function persist(msg = "تم الحفظ بنجاح ✦") {
+    const badge = $("#syncBadge");
+    if (badge) {
+      badge.className = "sync-badge local";
+      badge.innerHTML = "<i></i> جاري الحفظ والتأكيد...";
+    }
+    try {
+      const res = await Store.saveState(state);
+      lastSavedAt = res.updatedAt;
+      updateSyncBadge(res.confirmed ? "confirmed" : "local");
+      if (res.saved === "cloud" && res.confirmed) {
+        toast(`${msg} — تم التأكيد السحابي ✓`);
+      } else {
+        toast(`${msg} (محلي فقط — فعّل السحابة من js/config.js)`);
+      }
+      return true;
+    } catch (err) {
+      updateSyncBadge("error");
+      toast(err.message || "فشل الحفظ السحابي!", true);
+      return false;
+    }
+  }
+
+  function updateSyncBadge(mode = null) {
     const b = $("#syncBadge");
     if (!b) return;
     const cfg = Store.getCloudConfig();
-    if (cfg.connected) {
-      b.className = "sync-badge cloud";
-      b.innerHTML = "<i></i> متصل بـ Supabase (مباشر)";
-    } else {
+    if (!cfg.connected) {
       b.className = "sync-badge local";
-      b.innerHTML = "<i></i> وضع محلي (فعّل السحابة من الإعدادات)";
+      b.innerHTML = "<i></i> وضع محلي (غير مربوط بـ Supabase)";
+      return;
     }
+    if (mode === "error" || state._meta?.unsynced) {
+      b.className = "sync-badge local";
+      b.innerHTML = "<i></i> تعديلات بانتظار التأكيد — اضغطي تأكيد الحفظ";
+      return;
+    }
+    const t = fmtTime(lastSavedAt);
+    b.className = "sync-badge cloud";
+    b.innerHTML = t ? `<i></i> محفوظ ومؤكّد سحابياً ✓ (${t})` : "<i></i> متصل بـ Supabase (مؤكّد ✓)";
   }
 
   /* ---------- Login Screen: Show/Hide Password + Remember Me ---------- */
-  const pwInput = $("#pw"), pwToggle = $("#pwToggle");
+  const pwInput = $("#pw"), pwToggle = $("#pwToggle"), loginBtn = $("#loginBtn");
   if (pwToggle && pwInput) {
     pwToggle.addEventListener("click", () => {
       const showing = pwInput.type === "text";
@@ -79,8 +107,12 @@
 
   $("#logout").addEventListener("click", signOut);
 
-  $("#loginForm").addEventListener("submit", (e) => {
+  $("#loginForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (!stateReady) {
+      $("#loginErr").textContent = "جاري تحميل بيانات السحابة، لحظة واحدة...";
+      return;
+    }
     const entered = $("#pw").value;
     const expected = Store.getEffectivePassword(state);
     if (entered === expected) {
@@ -96,6 +128,16 @@
       card.classList.add("shake");
     }
   });
+
+  // Manual Force Sync & Verify Button in Top Bar
+  const forceSyncBtn = $("#forceSyncBtn");
+  if (forceSyncBtn) {
+    forceSyncBtn.addEventListener("click", async () => {
+      forceSyncBtn.disabled = true;
+      await persist("تم تأكيد ومزامنة كامل بيانات الموقع");
+      forceSyncBtn.disabled = false;
+    });
+  }
 
   /* ---------- Tab Navigation ---------- */
   document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -168,7 +210,6 @@
 
   $("#projFilterCat").addEventListener("change", (e) => { projFilter = e.target.value; renderProjects(); });
 
-  // Project Modal Open/Save
   function openProjectEditor(projId = null) {
     editingProjId = projId;
     const p = projId ? state.projects.find((x) => x.id === projId) : null;
@@ -183,6 +224,7 @@
     $("#pDescAr").value = p?.desc?.ar || "";
     $("#pDescEn").value = p?.desc?.en || "";
     $("#pImgUrl").value = p?.img || "";
+    $("#pImgFile").value = "";
     const prev = $("#pImgPreview");
     if (p?.img) { prev.src = p.img; prev.hidden = false; } else { prev.hidden = true; }
     $("#projModal").classList.add("open");
@@ -195,13 +237,13 @@
   $("#pImgFile").addEventListener("change", async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    toast("جاري ضغط ورفع الصورة...");
+    toast("جاري ضغط ورفع الصورة إلى السحابة...");
     try {
-      const url = await Store.uploadImage(file);
+      const { url, storage } = await Store.uploadImage(file);
       $("#pImgUrl").value = url;
       $("#pImgPreview").src = url;
       $("#pImgPreview").hidden = false;
-      toast("تم تجهيز الصورة بنجاح ✦");
+      toast(storage === "cloud" ? "تم رفع الصورة سحابياً بنجاح ✓" : "تم تجهيز الصورة محلياً");
     } catch (err) {
       toast(err.message, true);
     }
@@ -321,6 +363,7 @@
     $("#cDescAr").value = c?.desc?.ar || "";
     $("#cDescEn").value = c?.desc?.en || "";
     $("#cImgUrl").value = c?.img || "";
+    $("#cImgFile").value = "";
     const prev = $("#cImgPreview");
     if (c?.img) { prev.src = c.img; prev.hidden = false; } else { prev.hidden = true; }
     $("#delCatBtn").hidden = !c;
@@ -334,13 +377,13 @@
   $("#cImgFile").addEventListener("change", async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    toast("جاري رفع صورة الغلاف...");
+    toast("جاري رفع صورة الغلاف إلى السحابة...");
     try {
-      const url = await Store.uploadImage(file);
+      const { url, storage } = await Store.uploadImage(file);
       $("#cImgUrl").value = url;
       $("#cImgPreview").src = url;
       $("#cImgPreview").hidden = false;
-      toast("تم تجهيز صورة الغلاف ✦");
+      toast(storage === "cloud" ? "تم رفع صورة الغلاف سحابياً ✓" : "تم تجهيز الصورة محلياً");
     } catch (err) { toast(err.message, true); }
   });
 
@@ -408,11 +451,11 @@
   $("#prHeroFile").addEventListener("change", async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    toast("جاري رفع صورة الواجهة...");
+    toast("جاري رفع صورة الواجهة إلى السحابة...");
     try {
-      const url = await Store.uploadImage(file);
+      const { url, storage } = await Store.uploadImage(file);
       $("#prHeroImg").value = url;
-      toast("تم تجهيز الصورة — اضغطي حفظ التعديلات");
+      toast(storage === "cloud" ? "تم رفع الصورة سحابياً ✓ — اضغطي حفظ التعديلات" : "تم تجهيز الصورة — اضغطي حفظ التعديلات");
     } catch (err) { toast(err.message, true); }
   });
 
@@ -533,8 +576,9 @@
     if (url && key) {
       toast("جاري اختبار الاتصال بـ Supabase...");
       try {
-        await Store.testCloud(url, key);
-        Store.setCloudConfig({ supabaseUrl: url, supabaseAnonKey: key, storageBucket: bucket });
+        const clean = await Store.testCloud(url, key);
+        Store.setCloudConfig({ supabaseUrl: clean.url, supabaseAnonKey: clean.key, storageBucket: bucket });
+        $("#cfgSupaUrl").value = clean.url;
         await persist("تم الربط السحابي ومزامنة البيانات بنجاح ✦");
       } catch (err) {
         toast(err.message, true);
@@ -595,10 +639,27 @@
     renderAll();
   }
 
-  /* ---------- Boot ---------- */
-  Store.loadState().then(({ state: loaded, source: src }) => {
+  /* ---------- Safe Boot (NEVER allows defaults to overwrite cloud!) ---------- */
+  if (loginBtn) {
+    loginBtn.disabled = true;
+    loginBtn.textContent = "جاري الاتصال بالسحابة...";
+  }
+  Store.loadState().then(async ({ state: loaded, source, cloudUpdatedAt, error }) => {
     state = loaded;
-    source = src;
-    if (isLoggedIn()) enterDashboard();
+    lastSavedAt = cloudUpdatedAt || null;
+    stateReady = true;
+    if (loginBtn) {
+      loginBtn.disabled = false;
+      loginBtn.textContent = "دخول للوحة التحكم";
+    }
+    if (isLoggedIn()) {
+      enterDashboard();
+      if (source === "local-unsynced") {
+        toast("توجد تعديلات غير متزامنة — جاري رفعها وتأكيدها الآن...");
+        await persist("تمت مزامنة التعديلات السابقة بنجاح");
+      } else if (error) {
+        toast(error, true);
+      }
+    }
   });
 })();

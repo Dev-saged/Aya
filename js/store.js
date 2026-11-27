@@ -1,27 +1,49 @@
 /* =====================================================================
-   AYA ELAGHA STUDIO — Hybrid Cloud (Supabase) + LocalStorage CMS Engine
+   AYA ELAGHA STUDIO — Bulletproof Hybrid Cloud (Supabase) CMS Engine v3
    ===================================================================== */
 window.AYAStore = (() => {
-  const STATE_KEY = "aya_cms_state_v2";
-  const CLOUD_KEY = "aya_cloud_cfg_v2";
+  const STATE_KEY = "aya_cms_state_v3";
+  const CLOUD_KEY = "aya_cloud_cfg_v3";
+  const LEGACY_STATE_KEY = "aya_cms_state_v2";
+  const LEGACY_CLOUD_KEY = "aya_cloud_cfg_v2";
 
   const clone = (o) => JSON.parse(JSON.stringify(o));
 
+  // Auto-clean URL even if user pastes /rest/v1 or trailing slashes
+  function sanitizeUrl(raw) {
+    return String(raw || "")
+      .trim()
+      .replace(/\/rest\/v1\/?.*$/i, "")
+      .replace(/\/storage\/v1\/?.*$/i, "")
+      .replace(/\/+$/, "");
+  }
+
+  // Supports BOTH new Supabase Publishable Keys (sb_publishable_...) AND legacy anon JWT (eyJ...)
+  function buildHeaders(key, extra = {}) {
+    const h = { apikey: key, ...extra };
+    if (String(key).startsWith("eyJ")) {
+      h.Authorization = `Bearer ${key}`;
+    }
+    return h;
+  }
+
   function getCloudConfig() {
     let saved = {};
-    try { saved = JSON.parse(localStorage.getItem(CLOUD_KEY) || "{}"); } catch (_) {}
+    try {
+      saved = JSON.parse(localStorage.getItem(CLOUD_KEY) || localStorage.getItem(LEGACY_CLOUD_KEY) || "{}");
+    } catch (_) {}
     const cfg = window.AYA_CONFIG || {};
-    const url = (saved.supabaseUrl || cfg.supabaseUrl || "").trim().replace(/\/+$/, "");
-    const key = (saved.supabaseAnonKey || cfg.supabaseAnonKey || "").trim();
-    const bucket = (saved.storageBucket || cfg.storageBucket || "portfolio-images").trim();
-    return { url, key, bucket, connected: Boolean(url && key) };
+    const url = sanitizeUrl(cfg.supabaseUrl || saved.supabaseUrl || "");
+    const key = String(cfg.supabaseAnonKey || saved.supabaseAnonKey || "").trim();
+    const bucket = String(cfg.storageBucket || saved.storageBucket || "portfolio-images").trim();
+    return { url, key, bucket, connected: Boolean(url && key), fromConfigFile: Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey) };
   }
 
   function setCloudConfig({ supabaseUrl, supabaseAnonKey, storageBucket }) {
     const clean = {
-      supabaseUrl: (supabaseUrl || "").trim().replace(/\/+$/, ""),
-      supabaseAnonKey: (supabaseAnonKey || "").trim(),
-      storageBucket: (storageBucket || "portfolio-images").trim()
+      supabaseUrl: sanitizeUrl(supabaseUrl),
+      supabaseAnonKey: String(supabaseAnonKey || "").trim(),
+      storageBucket: String(storageBucket || "portfolio-images").trim() || "portfolio-images"
     };
     localStorage.setItem(CLOUD_KEY, JSON.stringify(clean));
     return getCloudConfig();
@@ -29,7 +51,10 @@ window.AYAStore = (() => {
 
   function mergeWithDefaults(raw) {
     const def = clone(window.AYA_DEFAULTS);
-    if (!raw || typeof raw !== "object") return def;
+    if (!raw || typeof raw !== "object") {
+      def._meta = { updatedAt: 0 };
+      return def;
+    }
     return {
       profile: Object.assign({}, def.profile, raw.profile || {}),
       socials: Array.isArray(raw.socials) && raw.socials.length ? raw.socials : def.socials,
@@ -37,85 +62,138 @@ window.AYAStore = (() => {
       projects: Array.isArray(raw.projects) ? raw.projects : def.projects,
       services: Array.isArray(raw.services) ? raw.services : def.services,
       reviews: Array.isArray(raw.reviews) ? raw.reviews : def.reviews,
-      security: Object.assign({}, def.security, raw.security || {})
+      security: Object.assign({}, def.security, raw.security || {}),
+      _meta: Object.assign({ updatedAt: 0 }, raw._meta || {})
     };
   }
 
   function getLocalState() {
     try {
-      const s = localStorage.getItem(STATE_KEY);
+      const s = localStorage.getItem(STATE_KEY) || localStorage.getItem(LEGACY_STATE_KEY);
       if (s) return mergeWithDefaults(JSON.parse(s));
     } catch (_) {}
     return mergeWithDefaults(null);
   }
 
-  async function loadState() {
-    const cloud = getCloudConfig();
-    if (cloud.connected) {
-      try {
-        const res = await fetch(`${cloud.url}/rest/v1/portfolio_state?id=eq.main&select=data`, {
-          headers: {
-            apikey: cloud.key,
-            Authorization: `Bearer ${cloud.key}`
-          },
-          cache: "no-store"
-        });
-        if (res.ok) {
-          const rows = await res.json();
-          if (Array.isArray(rows) && rows.length && rows[0].data) {
-            const merged = mergeWithDefaults(rows[0].data);
-            try { localStorage.setItem(STATE_KEY, JSON.stringify(merged)); } catch (_) {}
-            return { state: merged, source: "cloud" };
-          }
-        }
-      } catch (err) {
-        console.warn("Supabase fetch fallback to local:", err);
-      }
+  function setLocalState(clean) {
+    try {
+      localStorage.setItem(STATE_KEY, JSON.stringify(clean));
+      return true;
+    } catch (err) {
+      console.warn("LocalStorage quota warning:", err);
+      return false;
     }
-    return { state: getLocalState(), source: cloud.connected ? "cloud-empty" : "local" };
+  }
+
+  async function loadState() {
+    const local = getLocalState();
+    const cloud = getCloudConfig();
+    if (!cloud.connected) {
+      return { state: local, source: "local", cloudUpdatedAt: null };
+    }
+
+    try {
+      // Cache-busting timestamp ensures mobile browsers NEVER serve stale 10-min-old data
+      const res = await fetch(
+        `${cloud.url}/rest/v1/portfolio_state?id=eq.main&select=data,updated_at&_t=${Date.now()}`,
+        {
+          headers: buildHeaders(cloud.key, {
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+            Pragma: "no-cache"
+          }),
+          cache: "no-store"
+        }
+      );
+
+      if (!res.ok) {
+        const errTxt = await res.text().catch(() => res.statusText);
+        console.error("Supabase read failed:", res.status, errTxt);
+        return { state: local, source: "cloud-error", error: `خطأ قراءة السحابة (${res.status})` };
+      }
+
+      const rows = await res.json();
+      if (Array.isArray(rows) && rows.length && rows[0].data) {
+        const cloudState = mergeWithDefaults(rows[0].data);
+        const cloudTs = Number(cloudState._meta?.updatedAt || Date.parse(rows[0].updated_at) || 0);
+        const localTs = Number(local._meta?.updatedAt || 0);
+
+        // Protect against wiping newer unsynced local edits if a previous save had a network hiccup
+        if (localTs > cloudTs && local._meta?.unsynced) {
+          return { state: local, source: "local-unsynced", cloudUpdatedAt: rows[0].updated_at };
+        }
+
+        cloudState._meta = { updatedAt: cloudTs || Date.now(), unsynced: false };
+        setLocalState(cloudState);
+        return { state: cloudState, source: "cloud", cloudUpdatedAt: rows[0].updated_at };
+      }
+
+      // Cloud table is reachable but empty (first time)
+      return { state: local, source: "cloud-empty", cloudUpdatedAt: null };
+    } catch (err) {
+      console.warn("Supabase fetch error:", err);
+      return { state: local, source: "cloud-error", error: "تعذّر الاتصال بالسحابة" };
+    }
   }
 
   async function saveState(state) {
     const clean = mergeWithDefaults(state);
-    try { localStorage.setItem(STATE_KEY, JSON.stringify(clean)); } catch (_) {}
+    const now = Date.now();
+    clean._meta = { updatedAt: now, unsynced: true };
 
     const cloud = getCloudConfig();
-    if (!cloud.connected) return { saved: "local" };
+    if (!cloud.connected) {
+      setLocalState(clean);
+      return { saved: "local", confirmed: false, updatedAt: new Date(now).toISOString() };
+    }
 
-    const res = await fetch(`${cloud.url}/rest/v1/portfolio_state`, {
+    // Confirmed Upsert with return=representation so Supabase MUST echo back the saved row
+    const res = await fetch(`${cloud.url}/rest/v1/portfolio_state?on_conflict=id`, {
       method: "POST",
-      headers: {
-        apikey: cloud.key,
-        Authorization: `Bearer ${cloud.key}`,
+      headers: buildHeaders(cloud.key, {
         "Content-Type": "application/json",
-        Prefer: "resolution=merge-duplicates"
-      },
+        Prefer: "resolution=merge-duplicates,return=representation"
+      }),
       body: JSON.stringify({
         id: "main",
         data: clean,
-        updated_at: new Date().toISOString()
+        updated_at: new Date(now).toISOString()
       })
     });
+
     if (!res.ok) {
+      setLocalState(clean); // keep unsynced locally so user work is NEVER lost
       const txt = await res.text().catch(() => res.statusText);
-      throw new Error(`Supabase error (${res.status}): ${txt}`);
+      throw new Error(`فشل الحفظ في Supabase (رمز ${res.status}): ${txt.slice(0, 140)}`);
     }
-    return { saved: "cloud" };
+
+    const returned = await res.json().catch(() => []);
+    if (!Array.isArray(returned) || !returned.length || !returned[0].updated_at) {
+      setLocalState(clean);
+      throw new Error("لم يتم تأكيد الحفظ من قاعدة البيانات — يرجى مراجعة صلاحيات RLS في supabase-setup.sql");
+    }
+
+    // Confirmed saved in cloud!
+    clean._meta.unsynced = false;
+    setLocalState(clean);
+    return { saved: "cloud", confirmed: true, updatedAt: returned[0].updated_at };
   }
 
   async function testCloud(url, key) {
-    const u = (url || "").trim().replace(/\/+$/, "");
-    const k = (key || "").trim();
+    const u = sanitizeUrl(url);
+    const k = String(key || "").trim();
     if (!u || !k) throw new Error("يرجى إدخال رابط Supabase والمفتاح.");
-    const res = await fetch(`${u}/rest/v1/portfolio_state?select=id&limit=1`, {
-      headers: { apikey: k, Authorization: `Bearer ${k}` }
+    const res = await fetch(`${u}/rest/v1/portfolio_state?select=id&limit=1&_t=${Date.now()}`, {
+      headers: buildHeaders(k),
+      cache: "no-store"
     });
-    if (!res.ok) throw new Error(`فشل الاتصال (رمز ${res.status}). تأكد من تنفيذ ملف SQL وضبط المفتاح.`);
-    return true;
+    if (!res.ok) {
+      throw new Error(`فشل الاتصال (رمز ${res.status}). تأكد من تنفيذ supabase-setup.sql وصحة المفتاح.`);
+    }
+    return { url: u, key: k };
   }
 
-  // Client-side image compression to WebP (ultra-fast mobile uploads)
-  function compressImage(file, maxDim = 1400, quality = 0.82) {
+  // Client-side WebP compression (fast & crisp on mobile)
+  function compressImage(file, maxDim = 1280, quality = 0.80) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onerror = () => reject(new Error("تعذّر قراءة الصورة"));
@@ -154,26 +232,31 @@ window.AYAStore = (() => {
   }
 
   async function uploadImage(file) {
-    const { blob, dataUrl } = await compressImage(file, 1400, 0.82);
+    const { blob, dataUrl } = await compressImage(file, 1280, 0.80);
     const cloud = getCloudConfig();
-    if (cloud.connected) {
-      const name = `proj_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.webp`;
-      const res = await fetch(`${cloud.url}/storage/v1/object/${cloud.bucket}/${name}`, {
-        method: "POST",
-        headers: {
-          apikey: cloud.key,
-          Authorization: `Bearer ${cloud.key}`,
-          "Content-Type": "image/webp",
-          "x-upsert": "true"
-        },
-        body: blob
-      });
-      if (res.ok) {
-        return `${cloud.url}/storage/v1/object/public/${cloud.bucket}/${name}`;
-      }
-      console.warn("Storage upload failed, falling back to compressed inline image:", res.status);
+    if (!cloud.connected) {
+      return { url: dataUrl, storage: "local" };
     }
-    return dataUrl;
+
+    const name = `img_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.webp`;
+    const res = await fetch(`${cloud.url}/storage/v1/object/${cloud.bucket}/${name}`, {
+      method: "POST",
+      headers: buildHeaders(cloud.key, {
+        "Content-Type": "image/webp",
+        "x-upsert": "true"
+      }),
+      body: blob
+    });
+
+    if (!res.ok) {
+      const errTxt = await res.text().catch(() => res.statusText);
+      throw new Error(`فشل رفع الصورة إلى السحابة (رمز ${res.status}): ${errTxt.slice(0, 120)} — تأكد من تنفيذ supabase-setup.sql`);
+    }
+
+    return {
+      url: `${cloud.url}/storage/v1/object/public/${cloud.bucket}/${name}`,
+      storage: "cloud"
+    };
   }
 
   function getEffectivePassword(state) {
@@ -181,6 +264,7 @@ window.AYAStore = (() => {
   }
 
   return {
+    sanitizeUrl,
     getCloudConfig,
     setCloudConfig,
     loadState,
@@ -188,6 +272,6 @@ window.AYAStore = (() => {
     testCloud,
     uploadImage,
     getEffectivePassword,
-    resetDefaults: () => clone(window.AYA_DEFAULTS)
+    resetDefaults: () => mergeWithDefaults(null)
   };
 })();
