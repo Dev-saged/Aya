@@ -4,76 +4,316 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>لوحة التحكم · أية الاغا</title>
+<title>لوحة التحكم · آية الأغا</title>
 <meta name="theme-color" content="#0a0908">
+<link rel="icon" type="image/png" href="img/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300..800&family=Aref+Ruqaa:wght@700&family=Cormorant+Garamond:ital,wght@0,500;1,500&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="/css/base.css">
-<link rel="stylesheet" href="/css/admin.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/admin.css">
 </head>
 <body>
 <div class="glow" aria-hidden="true"><i class="g1"></i><i class="g2"></i></div>
 <div class="grain" aria-hidden="true"></div>
 
-<!-- ============ LOGIN ============ -->
+<!-- ============ LOGIN SCREEN ============ -->
 <section class="login" id="login">
   <form class="login-card" id="loginForm">
-    <div class="seal"><span>أ</span></div>
-    <span class="mono">لوحة التحكم الخاصة</span>
-    <h1>أهلاً <em class="gold-text">أية</em></h1>
-    <p>أدخلي كلمة المرور لإدارة المجموعات الظاهرة في معرض أعمالك.</p>
+    <div class="seal"><img src="img/logo.webp" onerror="this.src='img/logo.png'" alt="آية الأغا"></div>
+    <span class="mono">لوحة التحكم المتكاملة</span>
+    <h1>أهلاً <em class="gold-text">آية</em></h1>
+    <p>أدخلي كلمة المرور لإدارة المشاريع، الأقسام، والهوية بالكامل.</p>
     <label class="field">
       <span>كلمة المرور</span>
-      <input type="password" id="pw" autocomplete="current-password" required>
+      <div class="pw-wrap">
+        <input type="password" id="pw" autocomplete="current-password" required placeholder="••••••••">
+        <button type="button" class="pw-toggle" id="pwToggle" aria-label="إظهار كلمة المرور">
+          <svg id="eyeOpen" viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+          <svg id="eyeClosed" viewBox="0 0 24 24" hidden><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+        </button>
+      </div>
     </label>
-    <button class="btn btn-gold" type="submit" id="loginBtn">دخول</button>
+    <div class="remember-row">
+      <label class="check-lbl"><input type="checkbox" id="rememberMe" checked> <span>تذكرني على هذا الجهاز</span></label>
+    </div>
+    <button class="btn btn-gold" type="submit" id="loginBtn">دخول للوحة التحكم</button>
     <p class="err" id="loginErr" role="alert"></p>
-    <a class="back" href="/">← العودة إلى الموقع</a>
+    <a class="back" href="index.html">← العودة إلى الموقع</a>
   </form>
 </section>
 
-<!-- ============ DASHBOARD ============ -->
+<!-- ============ FULL CMS DASHBOARD ============ -->
 <div class="app" id="app" hidden>
   <header class="top">
-    <a class="brand" href="/"><span class="brand-mark">أ</span><span>أية الاغا</span></a>
-    <div class="top-r">
-      <a class="btn btn-ghost sm" href="/" target="_blank" rel="noopener">عرض الموقع ↗</a>
-      <button class="btn btn-ghost sm" id="logout" type="button">خروج</button>
+    <div class="top-in">
+      <a class="brand" href="index.html">
+        <span class="brand-logo-box"><img src="img/logo.webp" onerror="this.src='img/logo.png'" alt=""></span>
+        <span>استوديو آية الأغا</span>
+      </a>
+      <div class="top-r">
+        <span class="sync-badge local" id="syncBadge"><i></i> وضع محلي</span>
+        <a class="btn btn-ghost sm" href="index.html" target="_blank" rel="noopener">عرض الموقع ↗</a>
+        <button class="btn btn-ghost sm" id="logout" type="button">خروج</button>
+      </div>
     </div>
   </header>
 
-  <main class="dash">
-    <section class="intro-row">
-      <div>
-        <span class="mono">إدارة التصنيفات</span>
-        <h1>مجموعات <em class="gold-text">المعرض</em></h1>
-        <p>فعّلي أي تصنيف ليظهر في الموقع، أو أوقفيه ليختفي فوراً مع خدماته من كل الصفحات.</p>
-      </div>
-      <div class="summary">
-        <div class="ring" id="ring" style="--p:0">
-          <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><circle class="arc" cx="60" cy="60" r="52"/></svg>
-          <div><b id="onCount">0</b><small>من <span id="allCount">0</span></small></div>
-        </div>
-        <div class="sum-txt">
-          <span>تصنيفات ظاهرة</span>
-          <div class="bulk">
-            <button type="button" class="btn btn-ghost sm" data-bulk="true">إظهار الكل</button>
-            <button type="button" class="btn btn-ghost sm" data-bulk="false">إخفاء الكل</button>
+  <div class="shell">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" role="tablist">
+      <button type="button" class="tab-btn on" data-tab="overview"><span class="ic">✦</span> نظرة عامة</button>
+      <button type="button" class="tab-btn" data-tab="projects"><span class="ic">🖼</span> الأعمال والمشاريع</button>
+      <button type="button" class="tab-btn" data-tab="categories"><span class="ic">◫</span> الأقسام والمجموعات</button>
+      <button type="button" class="tab-btn" data-tab="profile"><span class="ic">👤</span> الهوية والتواصل</button>
+      <button type="button" class="tab-btn" data-tab="socials"><span class="ic">🔗</span> السوشيال ميديا</button>
+      <button type="button" class="tab-btn" data-tab="extras"><span class="ic">★</span> الخدمات والآراء</button>
+      <button type="button" class="tab-btn" data-tab="settings"><span class="ic">⚙</span> الإعدادات والسحابة</button>
+    </aside>
+
+    <!-- Main Panels -->
+    <main>
+      <!-- 1. OVERVIEW -->
+      <section class="panel on" id="panel-overview">
+        <div class="panel-head">
+          <div>
+            <span class="mono">لوحة القيادة</span>
+            <h2>ملخص <em class="gold-text">المعرض</em></h2>
+            <p>تحكّمي في كل تفاصيل موقعك من مكان واحد وبضغطة زر.</p>
           </div>
         </div>
-      </div>
-    </section>
+        <div class="kpi-row">
+          <div class="kpi"><span class="mono">المشاريع</span><b id="kpiProjects">0</b><span>مشروع معروض</span></div>
+          <div class="kpi"><span class="mono">الأقسام</span><b id="kpiCats">0 / 0</b><span>أقسام مفعّلة</span></div>
+          <div class="kpi"><span class="mono">السوشيال ميديا</span><b id="kpiSocials">0</b><span>روابط فعّالة</span></div>
+          <div class="kpi"><span class="mono">آراء العملاء</span><b id="kpiReviews">0</b><span>تقييمات منشورة</span></div>
+        </div>
+        <div class="summary">
+          <div class="ring" id="ring" style="--p:0">
+            <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><circle class="arc" cx="60" cy="60" r="52"/></svg>
+            <div><b id="onCount">0</b><small>من <span id="allCount">0</span></small></div>
+          </div>
+          <div style="display:grid;gap:10px">
+            <b>تحكم سريع في ظهور الأقسام</b>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn btn-gold sm" data-bulk="true">إظهار كل الأقسام</button>
+              <button type="button" class="btn btn-ghost sm" data-bulk="false">إخفاء الكل</button>
+            </div>
+          </div>
+        </div>
+      </section>
 
-    <section class="cats" id="cats" aria-live="polite">
-      <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
-    </section>
-  </main>
+      <!-- 2. PROJECTS -->
+      <section class="panel" id="panel-projects">
+        <div class="panel-head">
+          <div>
+            <span class="mono">معرض الأعمال</span>
+            <h2>إدارة <em class="gold-text">المشاريع</em></h2>
+            <p>ارفعي صور مشاريعك الجديدة، اختاري الاسم الظاهر والقسم والوصف.</p>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+            <select id="projFilterCat" style="width:auto;min-width:170px"></select>
+            <button type="button" class="btn btn-gold sm" id="addProjBtn">+ إضافة مشروع جديد</button>
+          </div>
+        </div>
+        <div class="proj-grid" id="projectsList"></div>
+      </section>
+
+      <!-- 3. CATEGORIES -->
+      <section class="panel" id="panel-categories">
+        <div class="panel-head">
+          <div>
+            <span class="mono">التصنيفات</span>
+            <h2>الأقسام <em class="gold-text">والمجموعات</em></h2>
+            <p>فعّلي أو أخفي أي قسم، غيّري ترتيبه أو صورة غلافه، أو أضيفي قسماً جديداً.</p>
+          </div>
+          <button type="button" class="btn btn-gold sm" id="addCatBtn">+ إضافة قسم جديد</button>
+        </div>
+        <div class="cats" id="cats"></div>
+      </section>
+
+      <!-- 4. PROFILE & CONTACT -->
+      <section class="panel" id="panel-profile">
+        <div class="panel-head">
+          <div>
+            <span class="mono">بيانات المصممة</span>
+            <h2>الهوية <em class="gold-text">والتواصل</em></h2>
+            <p>عدّلي الاسم، النبذة، رقم الواتساب، الجوال، الإيميل، وحالة التفرّغ.</p>
+          </div>
+        </div>
+        <form class="card form-grid" id="profileForm">
+          <label class="field"><span>الاسم (عربي)</span><input type="text" id="prNameAr" required></label>
+          <label class="field"><span>الاسم (English)</span><input type="text" id="prNameEn" dir="ltr"></label>
+          <label class="field full"><span>التخصص / المسمى الوظيفي (عربي)</span><input type="text" id="prRoleAr"></label>
+          <label class="field full"><span>Role (English)</span><input type="text" id="prRoleEn" dir="ltr"></label>
+          <label class="field"><span>العنوان الرئيسي — السطر الأول</span><input type="text" id="prHero1Ar"></label>
+          <label class="field"><span>العنوان الذهبي — السطر الثاني</span><input type="text" id="prHero2Ar"></label>
+          <label class="field full"><span>النبذة التعريفية أسفل العنوان</span><textarea id="prHeroSubAr"></textarea></label>
+          <label class="field"><span>عدد المشاريع المنجزة</span><input type="text" id="prStatProj" placeholder="+120"></label>
+          <label class="field"><span>سنوات الخبرة</span><input type="text" id="prStatYears" placeholder="+6"></label>
+          <label class="field"><span>رقم واتساب (بالمقدمة الدولية بدون +)</span><input type="tel" id="prWhatsapp" placeholder="97059xxxxxxx" dir="ltr"></label>
+          <label class="field"><span>رقم الجوال للاتصال</span><input type="tel" id="prPhone" placeholder="+970 59 xxx xxxx" dir="ltr"></label>
+          <label class="field"><span>البريد الإلكتروني</span><input type="email" id="prEmail" placeholder="name@email.com" dir="ltr"></label>
+          <label class="field"><span>الموقع / المدينة</span><input type="text" id="prLocationAr" placeholder="فلسطين · متاحة عن بُعد"></label>
+          <label class="field"><span>رابط صورة الواجهة (Hero)</span><input type="text" id="prHeroImg" dir="ltr"></label>
+          <label class="field"><span>أو ارفعي صورة جديدة للواجهة</span><input type="file" id="prHeroFile" accept="image/*"></label>
+          <div class="full" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;padding-top:8px">
+            <label class="check-lbl"><input type="checkbox" id="prAvailable"> <span>إظهار شارة «متاحة لمشاريع جديدة»</span></label>
+            <button type="submit" class="btn btn-gold">حفظ بيانات الهوية والتواصل</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 5. SOCIAL MEDIA -->
+      <section class="panel" id="panel-socials">
+        <div class="panel-head">
+          <div>
+            <span class="mono">التواجد الرقمي</span>
+            <h2>حسابات <em class="gold-text">السوشيال ميديا</em></h2>
+            <p>ضعي روابط حساباتك وفعّلي الحسابات التي تريدين إظهارها تلقائياً في الموقع.</p>
+          </div>
+          <button type="button" class="btn btn-gold sm" id="saveSocialsBtn">حفظ الحسابات</button>
+        </div>
+        <div class="soc-grid" id="socialsGrid"></div>
+      </section>
+
+      <!-- 6. SERVICES & REVIEWS -->
+      <section class="panel" id="panel-extras">
+        <div class="panel-head">
+          <div>
+            <span class="mono">محتوى إضافي</span>
+            <h2>الخدمات <em class="gold-text">وآراء العملاء</em></h2>
+            <p>أضيفي أو احذفي الخدمات وشهادات العملاء بسهولة.</p>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div style="display:grid;gap:14px;align-content:start">
+            <h3 style="margin:0;font-family:var(--f-display)">الخدمات</h3>
+            <form class="card" id="addSrvForm" style="display:grid;gap:10px">
+              <div style="display:grid;grid-template-columns:70px 1fr;gap:10px">
+                <input type="text" id="newSrvIcon" placeholder="◆" maxlength="3" style="text-align:center">
+                <input type="text" id="newSrvTitle" placeholder="اسم الخدمة" required>
+              </div>
+              <input type="text" id="newSrvDesc" placeholder="وصف مختصر للخدمة">
+              <button type="submit" class="btn btn-gold sm">+ إضافة خدمة</button>
+            </form>
+            <div id="srvList" style="display:grid;gap:10px"></div>
+          </div>
+
+          <div style="display:grid;gap:14px;align-content:start">
+            <h3 style="margin:0;font-family:var(--f-display)">آراء العملاء</h3>
+            <form class="card" id="addRevForm" style="display:grid;gap:10px">
+              <div class="grid-2" style="gap:10px">
+                <input type="text" id="newRevName" placeholder="اسم العميل" required>
+                <input type="text" id="newRevRole" placeholder="صفته (مثلاً: مدير شركة)">
+              </div>
+              <textarea id="newRevQuote" placeholder="نص رأي العميل..." required style="min-height:70px"></textarea>
+              <button type="submit" class="btn btn-gold sm">+ إضافة رأي عميل</button>
+            </form>
+            <div id="revList" style="display:grid;gap:10px"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. SETTINGS & CLOUD -->
+      <section class="panel" id="panel-settings">
+        <div class="panel-head">
+          <div>
+            <span class="mono">السحابة والأمان</span>
+            <h2>الإعدادات <em class="gold-text">والربط السحابي</em></h2>
+            <p>اربطي حساب Supabase المجاني لحفظ كل التعديلات والصور مباشرة لكل الزوار.</p>
+          </div>
+        </div>
+        <form class="card form-grid" id="cloudForm">
+          <div class="full"><h3 style="margin:0 0 4px;font-family:var(--f-display)">الربط السحابي المجاني (Supabase)</h3>
+          <p style="margin:0;color:var(--muted);font-size:13.5px">بعد تنفيذ ملف <code>supabase-setup.sql</code>، الصقي الرابط والمفتاح هنا واضغطي اتصال.</p></div>
+          <label class="field full"><span>Supabase Project URL</span><input type="url" id="cfgSupaUrl" placeholder="https://xxxxx.supabase.co" dir="ltr"></label>
+          <label class="field full"><span>Supabase Anon Public Key</span><input type="text" id="cfgSupaKey" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." dir="ltr"></label>
+          <label class="field"><span>Storage Bucket Name</span><input type="text" id="cfgBucket" value="portfolio-images" dir="ltr"></label>
+          <div style="display:flex;align-items:end"><button type="submit" class="btn btn-gold" style="width:100%">حفظ واختبار الاتصال السحابي</button></div>
+        </form>
+
+        <div class="grid-2">
+          <form class="card" id="pwChangeForm" style="display:grid;gap:12px">
+            <h3 style="margin:0;font-family:var(--f-display)">تغيير كلمة مرور اللوحة</h3>
+            <input type="password" id="newPw1" placeholder="كلمة المرور الجديدة" required>
+            <input type="password" id="newPw2" placeholder="تأكيد كلمة المرور الجديدة" required>
+            <button type="submit" class="btn btn-ghost sm">تحديث كلمة المرور</button>
+          </form>
+
+          <div class="card" style="display:grid;gap:12px;align-content:start">
+            <h3 style="margin:0;font-family:var(--f-display)">النسخ الاحتياطي</h3>
+            <button type="button" class="btn btn-ghost sm" id="exportBtn">تنزيل نسخة احتياطية (JSON)</button>
+            <label class="btn btn-ghost sm" style="cursor:pointer">استعادة نسخة احتياطية<input type="file" id="importFile" accept=".json" hidden></label>
+            <button type="button" class="btn btn-danger sm" id="resetBtn">استعادة البيانات الافتراضية</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ============ MODAL: ADD/EDIT PROJECT ============ -->
+<div class="adm-modal" id="projModal">
+  <form class="adm-modal-box" id="projForm">
+    <div class="adm-modal-head">
+      <h3 id="projModalTitle">إضافة مشروع جديد</h3>
+      <button type="button" class="btn btn-ghost xs" id="closeProjModal">إغلاق ×</button>
+    </div>
+    <div class="uploader">
+      <img id="pImgPreview" class="upload-preview" hidden alt="">
+      <div style="color:var(--gold-2);font-weight:600">اضغطي هنا لرفع صورة المشروع من جهازك</div>
+      <div style="font-size:12px;color:var(--dim);margin-top:4px">يتم ضغط الصورة تلقائياً إلى WebP لأسرع تحميل</div>
+      <input type="file" id="pImgFile" accept="image/*">
+    </div>
+    <div class="form-grid">
+      <label class="field full"><span>أو رابط الصورة مباشرة</span><input type="text" id="pImgUrl" dir="ltr" placeholder="img/branding.webp"></label>
+      <label class="field"><span>اسم المشروع الظاهر (عربي) *</span><input type="text" id="pTitleAr" required></label>
+      <label class="field"><span>Project Title (English)</span><input type="text" id="pTitleEn" dir="ltr"></label>
+      <label class="field"><span>القسم / المجموعة *</span><select id="pCat" required></select></label>
+      <label class="field"><span>سنة التنفيذ</span><input type="text" id="pYear" placeholder="2026"></label>
+      <label class="field"><span>العميل / التصنيف الفرعي (عربي)</span><input type="text" id="pClientAr" placeholder="مطاعم / عيادة / شركة"></label>
+      <label class="field"><span>Client / Tag (English)</span><input type="text" id="pClientEn" dir="ltr"></label>
+      <label class="field full"><span>وصف وتفاصيل المشروع (عربي)</span><textarea id="pDescAr" placeholder="اكتبي نبذة عن فكرة التصميم وتفاصيله..."></textarea></label>
+      <label class="field full"><span>Project Description (English)</span><textarea id="pDescEn" dir="ltr"></textarea></label>
+    </div>
+    <button type="submit" class="btn btn-gold">حفظ المشروع</button>
+  </form>
+</div>
+
+<!-- ============ MODAL: ADD/EDIT CATEGORY ============ -->
+<div class="adm-modal" id="catModal">
+  <form class="adm-modal-box" id="catForm">
+    <div class="adm-modal-head">
+      <h3 id="catModalTitle">تعديل القسم</h3>
+      <button type="button" class="btn btn-ghost xs" id="closeCatModal">إغلاق ×</button>
+    </div>
+    <div class="uploader">
+      <img id="cImgPreview" class="upload-preview" hidden alt="">
+      <div style="color:var(--gold-2);font-weight:600">اضغطي لرفع صورة غلاف القسم</div>
+      <input type="file" id="cImgFile" accept="image/*">
+    </div>
+    <div class="form-grid">
+      <label class="field full"><span>رابط صورة الغلاف</span><input type="text" id="cImgUrl" dir="ltr"></label>
+      <label class="field"><span>اسم القسم (عربي) *</span><input type="text" id="cNameAr" required></label>
+      <label class="field"><span>Category Name (English)</span><input type="text" id="cNameEn" dir="ltr"></label>
+      <label class="field"><span>جملة تشويقية (عربي)</span><input type="text" id="cKickerAr"></label>
+      <label class="field"><span>Kicker (English)</span><input type="text" id="cKickerEn" dir="ltr"></label>
+      <label class="field full"><span>وصف القسم (عربي)</span><textarea id="cDescAr"></textarea></label>
+      <label class="field full"><span>Description (English)</span><textarea id="cDescEn" dir="ltr"></textarea></label>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:space-between">
+      <button type="button" class="btn btn-danger sm" id="delCatBtn" hidden>حذف القسم</button>
+      <button type="submit" class="btn btn-gold" style="margin-inline-start:auto">حفظ القسم</button>
+    </div>
+  </form>
 </div>
 
 <div class="toast" id="toast" role="status"></div>
 
-<script src="/js/data.js"></script>
-<script src="/js/admin.js"></script>
+<script src="js/config.js"></script>
+<script src="js/data.js"></script>
+<script src="js/store.js"></script>
+<script src="js/admin.js"></script>
 </body>
 </html>

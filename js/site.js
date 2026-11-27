@@ -1,27 +1,68 @@
-/* Aya Elagha portfolio — renders collections from data.js, filtered by the
-   category visibility saved in the control panel (/api/categories). */
+/* =====================================================================
+   AYA ELAGHA PORTFOLIO — Dynamic Frontend Engine
+   ===================================================================== */
 (() => {
-  const D = window.AYA;
   const root = document.documentElement;
   const $ = (s, el = document) => el.querySelector(s);
-  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const img = (src, w) => `/.netlify/images?url=${encodeURIComponent(src)}&w=${w}&fm=webp&q=78`;
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   let lang = root.lang === "en" ? "en" : "ar";
   window.lang = lang;
-  let categories = D.categories.slice();
-  let active = "all";
-  const T = (o) => (o && (o[lang] ?? o.ar)) || "";
+  let state = window.AYAStore.resetDefaults();
+  let activeCat = "all";
 
-  /* ---------- language ---------- */
+  const T = (o) => {
+    if (!o) return "";
+    if (typeof o === "string") return o;
+    return (o[lang] && o[lang].trim()) || (o.ar && o.ar.trim()) || (o.en && o.en.trim()) || "";
+  };
+
+  /* ---------- Crisp SVG Icons for Social Platforms ---------- */
+  const SOC_ICONS = {
+    instagram: '<svg viewBox="0 0 24 24"><path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8 1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3Z"/></svg>',
+    behance: '<svg viewBox="0 0 24 24"><path d="M8.84 10.89c1.2-.58 1.88-1.5 1.88-2.85C10.72 5.4 8.76 4.5 6.3 4.5H1v15h5.6c2.77 0 4.82-1.35 4.82-4.3 0-1.92-.92-3.43-2.58-4.31ZM4.07 7h2.06c1.04 0 1.8.42 1.8 1.52 0 1.04-.66 1.54-1.72 1.54H4.07V7Zm2.22 10H4.07v-3.52h2.25c1.24 0 2.02.52 2.02 1.8 0 1.26-.82 1.72-2.05 1.72ZM15.1 6.7h5.35V5.1H15.1v1.6Zm2.75 1.75c-3.17 0-5.22 2.38-5.22 5.65 0 3.35 2.05 5.65 5.36 5.65 2.4 0 4.22-1.15 4.88-3.44h-2.6c-.36.92-1.18 1.32-2.2 1.32-1.52 0-2.46-.9-2.56-2.66h7.48c.26-3.78-1.6-6.52-5.14-6.52Zm-2.32 4.54c.16-1.46 1.04-2.36 2.35-2.36 1.38 0 2.16.92 2.26 2.36h-4.61Z"/></svg>',
+    facebook: '<svg viewBox="0 0 24 24"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5Z"/></svg>',
+    tiktok: '<svg viewBox="0 0 24 24"><path d="M16.6 5.82s.51.5 0 0A4.28 4.28 0 0 1 15.54 3h-3.09v12.4a2.59 2.59 0 0 1-2.59 2.5c-1.42 0-2.6-1.16-2.6-2.6 0-1.72 1.66-3.01 3.37-2.48V9.66c-3.45-.46-6.47 2.22-6.47 5.64 0 3.33 2.76 5.7 5.69 5.7 3.14 0 5.69-2.55 5.69-5.7V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3s-1.88.09-3.24-1.48Z"/></svg>',
+    x: '<svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>',
+    linkedin: '<svg viewBox="0 0 24 24"><path d="M6.94 5a2 2 0 1 1-4-.002 2 2 0 0 1 4 .002ZM7 8.48H3V21h4V8.48Zm6.32 0H9.34V21h3.94v-6.57c0-3.66 4.77-4 4.77 0V21H22v-7.93c0-6.17-7.06-5.94-8.72-2.91l.04-1.68Z"/></svg>',
+    pinterest: '<svg viewBox="0 0 24 24"><path d="M12.017 2C6.486 2 2 6.486 2 12.017c0 4.242 2.636 7.868 6.357 9.323-.088-.792-.167-2.008.035-2.874.182-.78 1.175-4.98 1.175-4.98s-.3-.6-.3-1.487c0-1.392.807-2.432 1.812-2.432.854 0 1.267.641 1.267 1.41 0 .858-.547 2.142-.83 3.332-.236.996.5 1.808 1.482 1.808 1.778 0 3.146-1.875 3.146-4.581 0-2.395-1.721-4.07-4.179-4.07-2.847 0-4.518 2.135-4.518 4.342 0 .86.331 1.782.745 2.283.082.1.094.187.069.288-.076.314-.244.996-.277 1.135-.044.183-.145.222-.335.134-1.249-.581-2.03-2.407-2.03-3.874 0-3.154 2.292-6.052 6.608-6.052 3.469 0 6.165 2.473 6.165 5.776 0 3.447-2.173 6.22-5.19 6.22-1.013 0-1.966-.527-2.292-1.148l-.623 2.378c-.226.869-.835 1.958-1.244 2.621.937.29 1.931.446 2.962.446 5.531 0 10.017-4.486 10.017-10.017C22.034 6.486 17.548 2 12.017 2Z"/></svg>',
+    dribbble: '<svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2Zm6.605 4.61a8.502 8.502 0 0 1 1.93 5.314c-.281-.054-3.101-.629-5.943-.271-.065-.141-.12-.293-.184-.445a25.416 25.416 0 0 0-.564-1.236c3.145-1.28 4.577-3.124 4.761-3.362ZM12 3.475c2.17 0 4.154.813 5.662 2.148-.152.216-1.443 1.941-4.48 3.08-1.399-2.57-2.95-4.675-3.189-5A8.687 8.687 0 0 1 12 3.475Zm-3.633.803a53.896 53.896 0 0 1 3.167 4.935c-3.992 1.063-7.517 1.04-7.896 1.04a8.581 8.581 0 0 1 4.729-5.975ZM3.453 12.01v-.26c.37.01 4.512.065 8.775-1.215.25.477.477.965.694 1.453-.109.033-.228.065-.336.098-4.404 1.42-6.747 5.303-6.942 5.629a8.522 8.522 0 0 1-2.19-5.705ZM12 20.547a8.482 8.482 0 0 1-5.239-1.8c.152-.315 1.888-3.656 6.703-5.337.022-.01.033-.01.054-.022a35.318 35.318 0 0 1 1.823 6.475 8.4 8.4 0 0 1-3.341.684Zm4.761-1.465c-.086-.52-.542-3.015-1.659-6.084 2.679-.423 5.022.271 5.314.369a8.468 8.468 0 0 1-3.655 5.715Z"/></svg>'
+  };
+
+  /* ---------- Reading Progress Bar ---------- */
+  const progressBar = $("#readProgress");
+  if (progressBar) {
+    window.addEventListener("scroll", () => {
+      const h = document.documentElement.scrollHeight - window.innerHeight;
+      progressBar.style.width = h > 0 ? `${Math.min(100, (window.scrollY / h) * 100)}%` : "0%";
+    }, { passive: true });
+  }
+
+  /* ---------- Glassmorphism Mobile Drawer ---------- */
+  const menuBtn = $("#menuBtn"), drawer = $("#mobileDrawer"), backdrop = $("#drawerBackdrop"), drawerClose = $("#drawerClose");
+  function setDrawer(open) {
+    if (!drawer) return;
+    drawer.classList.toggle("open", open);
+    backdrop.classList.toggle("open", open);
+    menuBtn.classList.toggle("open", open);
+    menuBtn.setAttribute("aria-expanded", String(open));
+    document.body.style.overflow = open ? "hidden" : "";
+  }
+  menuBtn && menuBtn.addEventListener("click", () => setDrawer(!drawer.classList.contains("open")));
+  drawerClose && drawerClose.addEventListener("click", () => setDrawer(false));
+  backdrop && backdrop.addEventListener("click", () => setDrawer(false));
+  drawer && drawer.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => setDrawer(false)));
+
+  /* ---------- Language Switching ---------- */
   function applyLang() {
-    root.lang = lang; root.dir = lang === "ar" ? "rtl" : "ltr"; window.lang = lang;
+    root.lang = lang;
+    root.dir = lang === "ar" ? "rtl" : "ltr";
+    window.lang = lang;
     document.querySelectorAll("[data-en]").forEach((el) => {
       if (el.dataset.ar === undefined) el.dataset.ar = el.textContent;
       el.textContent = lang === "en" ? el.dataset.en : el.dataset.ar;
     });
     document.querySelectorAll(".lang-tg button").forEach((b) => b.classList.toggle("on", b.dataset.lang === lang));
-    document.title = lang === "en" ? "Aya Elagha · Portfolio" : "أية الاغا · معرض الأعمال";
     render();
   }
   document.querySelectorAll(".lang-tg button").forEach((b) => b.addEventListener("click", () => {
@@ -30,100 +71,256 @@
     applyLang();
   }));
 
-  /* ---------- rendering ---------- */
-  const visible = () => categories.filter((c) => c.enabled && D.collections[c.slug]).sort((a, b) => a.order - b.order);
+  /* ---------- Social Links Markup ---------- */
+  function buildSocialsHTML() {
+    const active = (state.socials || []).filter((s) => s.enabled && s.url && s.url.trim());
+    if (!active.length) return "";
+    return active.map((s) => {
+      const url = s.url.trim().startsWith("http") ? s.url.trim() : `https://${s.url.trim()}`;
+      return `<a class="soc-btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(s.label)}" title="${esc(s.label)}">${SOC_ICONS[s.id] || "↗"}</a>`;
+    }).join("");
+  }
+
+  /* ---------- Main Dynamic Render ---------- */
+  const visibleCats = () => (state.categories || []).filter((c) => c.enabled).sort((a, b) => (a.order || 0) - (b.order || 0));
 
   function render() {
-    const cats = visible();
-    if (active !== "all" && !cats.some((c) => c.slug === active)) active = "all";
+    const P = state.profile || {};
+    const nameStr = T(P.name) || (lang === "en" ? "Aya N. Elagha" : "آية الأغا");
+    document.title = lang === "en" ? `${nameStr} · Portfolio` : `${nameStr} · معرض الأعمال`;
 
+    // Brand & Hero dynamic fields
+    $("#brandName").textContent = nameStr;
+    $("#drawerBrandName").textContent = nameStr;
+    $("#heroTag").textContent = T(P.heroTag);
+    $("#heroAvailText").textContent = P.available !== false ? T(P.availableText) : T(P.busyText);
+    $("#heroAvailDot").classList.toggle("busy", P.available === false);
+    $("#heroLine1").textContent = T(P.heroLine1);
+    $("#heroLine2").textContent = T(P.heroLine2);
+    $("#heroRole").textContent = T(P.role);
+    $("#heroSub").textContent = T(P.heroSub);
+    $("#statProjects").textContent = P.statProjects || "+120";
+    $("#statYears").textContent = P.statYears || "+6";
+    if (P.heroImg) $("#heroImg").src = P.heroImg;
+
+    // Social Media Bars (Hero, Contact, Drawer, Footer)
+    const socHTML = buildSocialsHTML();
+    ["#heroSocials", "#contactSocials", "#drawerSocials"].forEach((sel) => {
+      const box = $(sel);
+      if (box) { box.innerHTML = socHTML; box.hidden = !socHTML; }
+    });
+
+    // Direct Contact Buttons & Floating WhatsApp
+    const waDigits = (P.whatsapp || "").replace(/[^\d]/g, "");
+    const waFloat = $("#waFloat"), waBtn = $("#waBtn");
+    if (waDigits) {
+      const waHref = `https://wa.me/${waDigits}`;
+      waFloat.href = waHref; waFloat.hidden = false;
+      waBtn.href = waHref; waBtn.hidden = false;
+    } else {
+      waFloat.hidden = true;
+      waBtn.hidden = true;
+    }
+
+    const directBox = $("#directContacts");
+    if (directBox) {
+      const pills = [];
+      if (P.phone) pills.push(`<a class="contact-pill" href="tel:${esc(P.phone)}">📞 <span dir="ltr">${esc(P.phone)}</span></a>`);
+      if (P.email) pills.push(`<a class="contact-pill" href="mailto:${esc(P.email)}">✉ <span>${esc(P.email)}</span></a>`);
+      if (T(P.location)) pills.push(`<span class="contact-pill">✦ ${esc(T(P.location))}</span>`);
+      directBox.innerHTML = pills.join("");
+      directBox.hidden = !pills.length;
+    }
+
+    // Categories & Projects
+    const cats = visibleCats();
+    if (activeCat !== "all" && !cats.some((c) => c.slug === activeCat)) activeCat = "all";
     $("#statCats").textContent = cats.length;
 
-    // chips
-    const total = cats.reduce((n, c) => n + D.collections[c.slug].projects.length, 0);
+    const allProjects = state.projects || [];
+    const byCat = (slug) => allProjects.filter((p) => p.cat === slug);
+    const totalShownProjects = cats.reduce((n, c) => n + byCat(c.slug).length, 0);
+
+    // Filter Chips
     $("#chips").innerHTML = cats.length ? [
-      `<button class="chip${active === "all" ? " on" : ""}" data-cat="all" role="tab">${lang === "en" ? "All" : "الكل"} <small>${total}</small></button>`,
-      ...cats.map((c) => `<button class="chip${active === c.slug ? " on" : ""}" data-cat="${c.slug}" role="tab">${esc(T(c.name))} <small>${D.collections[c.slug].projects.length}</small></button>`),
+      `<button class="chip${activeCat === "all" ? " on" : ""}" data-cat="all" role="tab">${lang === "en" ? "All" : "الكل"} <small>${totalShownProjects}</small></button>`,
+      ...cats.map((c) => `<button class="chip${activeCat === c.slug ? " on" : ""}" data-cat="${esc(c.slug)}" role="tab">${esc(T(c.name))} <small>${byCat(c.slug).length}</small></button>`)
     ].join("") : "";
 
-    // collections
+    // Collections Showcase
     $("#collections").innerHTML = cats.map((c, i) => {
-      const k = D.collections[c.slug];
-      return `<article class="coll reveal in${active !== "all" && active !== c.slug ? " hide" : ""}" data-cat="${c.slug}">
+      const projs = byCat(c.slug);
+      const cover = c.img || "img/branding.webp";
+      return `<article class="coll reveal in${activeCat !== "all" && activeCat !== c.slug ? " hide" : ""}" data-cat="${esc(c.slug)}">
         <div class="coll-img">
-          <img loading="lazy" src="${img(k.img, 900)}" srcset="${img(k.img, 600)} 600w, ${img(k.img, 900)} 900w, ${img(k.img, 1300)} 1300w" sizes="(max-width:900px) 92vw, 600px" alt="${esc(T(c.name))}">
+          <img loading="lazy" src="${esc(cover)}" alt="${esc(T(c.name))}">
           <span class="coll-num">${String(i + 1).padStart(2, "0")} / ${String(cats.length).padStart(2, "0")}</span>
         </div>
         <div class="coll-body">
           <span class="mono">${lang === "en" ? "Collection" : "مجموعة"}</span>
           <h3>${esc(T(c.name))}</h3>
-          <p class="coll-kicker">${esc(T(k.kicker))}</p>
-          <p class="coll-desc">${esc(T(k.desc))}</p>
-          <ul class="plist">${k.projects.map((p) => `<li>${esc(T(p.t))}<span>${esc(T(p.c))}</span><time>${p.y}</time></li>`).join("")}</ul>
+          <p class="coll-kicker">${esc(T(c.kicker))}</p>
+          <p class="coll-desc">${esc(T(c.desc))}</p>
+          ${projs.length ? `<ul class="plist">${projs.map((p) => `
+            <li>
+              <button type="button" class="proj-trigger" data-proj-id="${esc(p.id)}">
+                <span class="proj-thumb"><img loading="lazy" src="${esc(p.img || cover)}" alt=""></span>
+                <span class="proj-title">${esc(T(p.title))}</span>
+                <span class="proj-cat">${esc(T(p.client))}</span>
+                <time class="proj-year">${esc(p.year || "")}</time>
+                <span class="proj-arrow" aria-hidden="true">${lang === "en" ? "→" : "←"}</span>
+              </button>
+            </li>`).join("")}</ul>` : `<p class="mono" style="margin-top:auto">${lang === "en" ? "Projects coming soon" : "مشاريع قريباً"}</p>`}
         </div>
       </article>`;
     }).join("");
     $("#emptyWork").hidden = cats.length > 0;
 
-    // services (only for visible categories)
-    const on = new Set(cats.map((c) => c.slug));
-    $("#servicesGrid").innerHTML = D.services.filter((s) => on.has(s.cat)).map((s) =>
-      `<article class="svc"><i>${s.i}</i><h3>${esc(T(s.t))}</h3><p>${esc(T(s.d))}</p></article>`).join("");
-    $("#services").hidden = !on.size;
+    // Services (filtered by enabled categories or general)
+    const onSet = new Set(cats.map((c) => c.slug));
+    const shownServices = (state.services || []).filter((s) => !s.cat || onSet.has(s.cat));
+    $("#servicesGrid").innerHTML = shownServices.map((s) =>
+      `<article class="svc"><i>${esc(s.icon || "◆")}</i><h3>${esc(T(s.title))}</h3><p>${esc(T(s.desc))}</p></article>`
+    ).join("");
+    $("#services").hidden = !shownServices.length;
 
-    // reviews
-    $("#reviewsGrid").innerHTML = D.reviews.map((r) =>
-      `<figure class="rev"><blockquote>${esc(T(r.q))}</blockquote><figcaption><b>${esc(T(r.n)).charAt(0)}</b><span>${esc(T(r.n))}<small>${esc(T(r.r))}</small></span></figcaption></figure>`).join("");
+    // Reviews
+    const reviews = state.reviews || [];
+    $("#reviewsGrid").innerHTML = reviews.map((r) =>
+      `<figure class="rev"><blockquote>${esc(T(r.quote))}</blockquote><figcaption><b>${esc(T(r.name).charAt(0))}</b><span>${esc(T(r.name))}<small>${esc(T(r.role))}</small></span></figcaption></figure>`
+    ).join("");
+    $("#reviews").hidden = !reviews.length;
 
-    // marquee
-    const names = (cats.length ? cats : D.categories).map((c) => `<span>${esc(T(c.name))}</span><b>✦</b>`).join("");
+    // Marquee
+    const mqSource = cats.length ? cats : (state.categories || []);
+    const names = mqSource.map((c) => `<span>${esc(T(c.name))}</span><b>✦</b>`).join("");
     $("#marquee").innerHTML = names + names + names + names;
 
-    // form select
-    $("#formCategory").innerHTML = cats.map((c) => `<option value="${c.slug}">${esc(T(c.name))}</option>`).join("") +
+    // Contact Form Category Select
+    $("#formCategory").innerHTML = cats.map((c) => `<option value="${esc(c.slug)}">${esc(T(c.name))}</option>`).join("") +
       `<option value="other">${lang === "en" ? "Other" : "أخرى"}</option>`;
+
+    // Footer Name
+    $("#footName").textContent = lang === "en" ? `${nameStr} · Graphic Designer` : `${nameStr} · مصممة جرافيك`;
   }
 
+  /* ---------- Category Chip Filtering ---------- */
   $("#chips").addEventListener("click", (e) => {
-    const b = e.target.closest(".chip"); if (!b) return;
-    active = b.dataset.cat;
+    const b = e.target.closest(".chip");
+    if (!b) return;
+    activeCat = b.dataset.cat;
     document.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c === b));
-    document.querySelectorAll(".coll").forEach((el) => el.classList.toggle("hide", active !== "all" && el.dataset.cat !== active));
+    document.querySelectorAll(".coll").forEach((el) => el.classList.toggle("hide", activeCat !== "all" && el.dataset.cat !== activeCat));
   });
 
-  /* ---------- data ---------- */
-  async function loadCategories() {
-    try {
-      const r = await fetch("/api/categories", { cache: "no-store" });
-      if (!r.ok) throw new Error(r.status);
-      const j = await r.json();
-      if (Array.isArray(j.categories) && j.categories.length) { categories = j.categories; render(); }
-    } catch (_) { /* keep fallback list from data.js */ }
+  /* ---------- Interactive Project Case Study Modal ---------- */
+  const modal = $("#projectModal"), modalClose = $("#modalClose");
+  function openProjectModal(projId) {
+    const p = (state.projects || []).find((x) => x.id === projId);
+    if (!p) return;
+    const catObj = (state.categories || []).find((c) => c.slug === p.cat);
+    const title = T(p.title);
+    const catName = catObj ? T(catObj.name) : "";
+    $("#modalImg").src = p.img || (catObj && catObj.img) || "img/branding.webp";
+    $("#modalImg").alt = title;
+    $("#modalCat").textContent = catName;
+    $("#modalClient").textContent = T(p.client);
+    $("#modalClient").hidden = !T(p.client);
+    $("#modalYear").textContent = p.year || "";
+    $("#modalYear").hidden = !p.year;
+    $("#modalTitle").textContent = title;
+    $("#modalDesc").textContent = T(p.desc) || (catObj ? T(catObj.desc) : "");
+
+    const waDigits = ((state.profile && state.profile.whatsapp) || "").replace(/[^\d]/g, "");
+    const modalWa = $("#modalWaBtn");
+    if (waDigits) {
+      const txt = lang === "en"
+        ? `Hello! I loved "${title}" in your portfolio and would like to request a similar project.`
+        : `مرحباً، أعجبني مشروع «${title}» في معرض أعمالك وأرغب بطلب مشروع مشابه.`;
+      modalWa.href = `https://wa.me/${waDigits}?text=${encodeURIComponent(txt)}`;
+      modalWa.hidden = false;
+    } else {
+      modalWa.hidden = true;
+    }
+
+    $("#modalOrderBtn").onclick = () => {
+      closeProjectModal();
+      if (p.cat && $("#formCategory")) $("#formCategory").value = p.cat;
+      const msgBox = $("#contactForm textarea[name=message]");
+      if (msgBox) {
+        msgBox.value = lang === "en"
+          ? `I would like to discuss a project similar to: ${title}`
+          : `أرغب في تنفيذ مشروع مشابه لـ: ${title}`;
+      }
+      $("#contact").scrollIntoView({ behavior: "smooth" });
+    };
+
+    modal.classList.add("open");
+    modal.setAttribute("aria-hidden", "false");
+    document.body.style.overflow = "hidden";
   }
 
-  /* ---------- reveal on scroll ---------- */
-  const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((e) => {
-    if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
-  }), { rootMargin: "0px 0px -8% 0px" }) : null;
-  document.querySelectorAll(".reveal").forEach((el) => io ? io.observe(el) : el.classList.add("in"));
+  function closeProjectModal() {
+    modal.classList.remove("open");
+    modal.setAttribute("aria-hidden", "true");
+    document.body.style.overflow = "";
+  }
 
-  /* ---------- contact ---------- */
-  if (D.whatsapp) { const wa = $("#waBtn"); wa.href = `https://wa.me/${D.whatsapp}`; wa.hidden = false; }
+  $("#collections").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-proj-id]");
+    if (btn) openProjectModal(btn.dataset.projId);
+  });
+  modalClose && modalClose.addEventListener("click", closeProjectModal);
+  modal && modal.addEventListener("click", (e) => { if (e.target === modal) closeProjectModal(); });
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (modal.classList.contains("open")) closeProjectModal();
+      if (drawer && drawer.classList.contains("open")) setDrawer(false);
+    }
+  });
+
+  /* ---------- Contact Form (Smart: Netlify + WhatsApp Fallback) ---------- */
   $("#contactForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = e.target, msg = $("#formMsg"), btn = f.querySelector("button[type=submit]");
+    const fd = new FormData(f);
     btn.disabled = true;
     try {
-      const r = await fetch("/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(new FormData(f)).toString() });
+      const r = await fetch("/", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams(fd).toString()
+      });
       if (!r.ok) throw new Error(r.status);
       f.reset();
-      msg.textContent = lang === "en" ? "Thank you! Your message has arrived, I'll get back to you soon." : "شكراً لك! وصلتني رسالتك وسأردّ عليك قريباً.";
+      msg.textContent = lang === "en" ? "Thank you! Your message has arrived, I'll reply soon." : "شكراً لك! وصلتني رسالتك وسأردّ عليك قريباً.";
     } catch (_) {
-      msg.textContent = lang === "en" ? "Something went wrong, please try again." : "حدث خطأ، حاول مرة أخرى.";
-    } finally { btn.disabled = false; }
+      const waDigits = ((state.profile && state.profile.whatsapp) || "").replace(/[^\d]/g, "");
+      if (waDigits) {
+        const summary = `الاسم: ${fd.get("name")}\nالتواصل: ${fd.get("contact")}\nالمشروع: ${fd.get("message")}`;
+        window.open(`https://wa.me/${waDigits}?text=${encodeURIComponent(summary)}`, "_blank", "noopener");
+        msg.textContent = lang === "en" ? "Opened WhatsApp with your message." : "تم تجهيز رسالتك عبر واتساب للإرسال المباشر.";
+        f.reset();
+      } else {
+        msg.textContent = lang === "en" ? "Please reach out via the direct contact options." : "تم حفظ طلبك. يمكنك أيضاً التواصل المباشر عبر القنوات المتاحة.";
+      }
+    } finally {
+      btn.disabled = false;
+    }
   });
+
+  /* ---------- Scroll Reveal ---------- */
+  const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((e) => {
+    if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+  }), { rootMargin: "0px 0px -6% 0px" }) : null;
+  document.querySelectorAll(".reveal").forEach((el) => io ? io.observe(el) : el.classList.add("in"));
+
   $("#year").textContent = new Date().getFullYear();
 
+  /* ---------- Boot ---------- */
   applyLang();
-  loadCategories();
+  window.AYAStore.loadState().then(({ state: loaded }) => {
+    state = loaded;
+    render();
+  });
 })();

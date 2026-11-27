@@ -4,14 +4,15 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 19 ملفاً · 1657 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
-> الأكبر: index.html 172 · site.css 164 · repomap.py 146 · site.js 130 · data.js 125 · admin.js 112 · apply-to-all-repos.yml 106 · build.yml 104
+> 22 ملفاً · 3645 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> الأكبر: admin.js 605 · site.css 493 · site.js 327 · admin.html 320 · admin.css 270 · data.js 258 · index.html 230 · store.js 194
 
 ### ./
 - CLAUDE.md (44)
+- DEPLOY_GUIDE.md (29)
 - README.md (22)
-- admin.html (80)
-- index.html (172)
+- admin.html (320)
+- index.html (230)
 - version.json (5)
 ### .github/workflows/
 - apply-to-all-repos.yml (106)
@@ -20,16 +21,18 @@
 - repomap.yml (41)
 - unpack-zip.yml (79)
 ### css/
-- admin.css (84)
-- base.css (56)
-- site.css (164)
+- admin.css (270)
+- base.css (114)
+- site.css (493)
 ### docs/
 - repo-map.md (17)
 ### js/
-- admin.js (112)
-- data.js (125)
-- intro.js (75)
-- site.js (130)
+- admin.js (605)
+- config.js (17)
+- data.js (258)
+- intro.js (129)
+- site.js (327)
+- store.js (194)
 ### tools/
 - repomap.py (146): files, symbols, build, main
 <!-- repomap:auto:end -->

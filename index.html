@@ -3,34 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>أية الاغا · معرض الأعمال</title>
-<meta name="description" content="أية الاغا، مصممة جرافيك: هويات بصرية، بروفايلات شركات، سوشيال ميديا ومطبوعات.">
-<meta property="og:title" content="Aya Elagha · Portfolio">
-<meta property="og:description" content="Brand identity, company profiles, social media and print design.">
+<title>آية الأغا · معرض الأعمال</title>
+<meta name="description" content="آية الأغا، مصممة جرافيك: هويات بصرية، بروفايلات شركات، سوشيال ميديا ومطبوعات.">
+<meta property="og:title" content="Aya N. Elagha · Graphic Designer Portfolio">
+<meta property="og:description" content="Brand identity, company profiles, social media, packaging, and print design.">
 <meta name="theme-color" content="#0a0908">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='30' fill='%23d4b37a'/><text x='32' y='44' font-size='34' text-anchor='middle' fill='%230a0908' font-family='serif'>أ</text></svg>">
+<link rel="icon" type="image/png" href="img/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300..800&family=Aref+Ruqaa:wght@700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&family=Instrument+Sans:wght@400..700&family=JetBrains+Mono:wght@400;500&display=swap">
 <script>(function(){var r=document.documentElement,s=null,l=null;try{s=sessionStorage.getItem("aya-intro");l=localStorage.getItem("aya-lang")}catch(e){}
 if(l==="en"){r.lang="en";r.dir="ltr"}
 if(location.search.indexOf("intro")>-1)s=null;if(s||matchMedia("(prefers-reduced-motion: reduce)").matches)r.classList.add("no-intro");else r.classList.add("intro-on");})();</script>
-<link rel="stylesheet" href="/css/base.css">
-<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/site.css">
 </head>
 <body>
 
-<!-- ============ INTRO ============ -->
+<!-- Reading Progress Bar -->
+<div class="read-progress" id="readProgress" aria-hidden="true"></div>
+
+<!-- ============ CINEMATIC INTRO WITH CUSTOM LOGO ============ -->
 <div id="intro" aria-hidden="true">
   <div class="in-line" id="inLine"></div>
   <i class="in-dot" id="inDot"></i>
   <div class="in-speed" id="inSpeed"><i></i><i></i><i></i><i></i><i></i></div>
   <div class="in-badge" id="inBadge">
     <i class="in-disc" id="inDisc"></i>
-    <svg class="in-logo" id="inLogo" viewBox="0 0 400 360">
-      <text class="lg-ar" x="200" y="210" text-anchor="middle">أية</text>
-      <g class="lg-en-row"><text class="lg-en" x="140" y="300">A</text><text class="lg-en" x="200" y="300">Y</text><text class="lg-en" x="260" y="300">A</text></g>
-    </svg>
+    <i class="in-ring" id="inRing"></i>
+    <div class="in-logo-wrap" id="inLogoWrap">
+      <img class="in-logo-img" src="img/logo.webp" onerror="this.src='img/logo.png'" alt="آية الأغا · Aya N. Elagha">
+      <i class="in-shimmer" id="inShimmer"></i>
+    </div>
   </div>
   <button type="button" class="int-skip" id="intSkip">تخطي</button>
 </div>
@@ -38,12 +42,12 @@ if(location.search.indexOf("intro")>-1)s=null;if(s||matchMedia("(prefers-reduced
 <div class="glow" aria-hidden="true"><i class="g1"></i><i class="g2"></i></div>
 <div class="grain" aria-hidden="true"></div>
 
-<!-- ============ NAV ============ -->
+<!-- ============ NAVIGATION ============ -->
 <header class="nav">
   <div class="nav-in">
-    <a class="brand" href="#top" aria-label="أية الاغا">
-      <span class="brand-mark">أ</span>
-      <span data-en="Aya Elagha">أية الاغا</span>
+    <a class="brand" href="#top" aria-label="آية الأغا">
+      <span class="brand-logo-box"><img src="img/logo.webp" onerror="this.src='img/logo.png'" alt=""></span>
+      <span id="brandName">آية الأغا</span>
     </a>
     <nav class="links" aria-label="Main">
       <a href="#work" data-en="Work">الأعمال</a>
@@ -51,47 +55,71 @@ if(location.search.indexOf("intro")>-1)s=null;if(s||matchMedia("(prefers-reduced
       <a href="#reviews" data-en="Reviews">آراء العملاء</a>
       <a href="#contact" data-en="Contact">تواصل</a>
     </nav>
-    <div class="lang-tg" role="group" aria-label="Language">
-      <button type="button" data-lang="ar">ع</button>
-      <button type="button" data-lang="en">EN</button>
+    <div class="nav-actions">
+      <div class="lang-tg" role="group" aria-label="Language">
+        <button type="button" data-lang="ar">ع</button>
+        <button type="button" data-lang="en">EN</button>
+      </div>
+      <button type="button" class="menu-btn" id="menuBtn" aria-label="القائمة" aria-expanded="false">
+        <i></i><i></i><i></i>
+      </button>
     </div>
   </div>
 </header>
+
+<!-- Glassmorphism Mobile Drawer -->
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<aside class="mobile-drawer" id="mobileDrawer" aria-label="Mobile Navigation">
+  <div class="drawer-head">
+    <span class="brand"><span class="brand-logo-box"><img src="img/logo.webp" onerror="this.src='img/logo.png'" alt=""></span><span id="drawerBrandName">آية الأغا</span></span>
+    <button type="button" class="drawer-close" id="drawerClose" aria-label="إغلاق">×</button>
+  </div>
+  <nav class="drawer-links">
+    <a href="#work" data-en="Work">الأعمال</a>
+    <a href="#services" data-en="Services">الخدمات</a>
+    <a href="#reviews" data-en="Reviews">آراء العملاء</a>
+    <a href="#contact" data-en="Contact">تواصل معي</a>
+    <a href="admin.html" data-en="Control Panel">لوحة التحكم</a>
+  </nav>
+  <div class="drawer-foot">
+    <div class="social-row" id="drawerSocials" style="margin:0" hidden></div>
+    <a class="btn btn-gold" href="#contact" data-en="Start a project">ابدأ مشروعك</a>
+  </div>
+</aside>
 
 <main id="top">
   <!-- ============ HERO ============ -->
   <section class="hero">
     <div class="hero-copy">
       <div class="hero-tags reveal">
-        <span class="tag"><i class="live"></i><span data-en="Available for new projects">متاحة لمشاريع جديدة</span></span>
-        <span class="mono" data-en="Portfolio · Aya Elagha">معرض أعمال · أية الاغا</span>
+        <span class="tag"><i class="live" id="heroAvailDot"></i><span id="heroAvailText">متاحة لمشاريع جديدة</span></span>
+        <span class="mono" id="heroTag">معرض أعمال · آية الأغا</span>
       </div>
       <h1 class="reveal">
-        <span data-en="Behind every strong brand">خلف كل علامة قوية</span><br>
-        <em class="gold-text" data-en="is a thoughtful design">تصميمٌ مدروس</em>
+        <span id="heroLine1">خلف كل علامة قوية</span><br>
+        <em class="gold-text" id="heroLine2">تصميمٌ مدروس</em>
       </h1>
-      <p class="hero-role reveal" data-en="Graphic designer · Brand identity · Company profiles · Print">مصممة جرافيك · هويات بصرية · بروفايلات شركات · مطبوعات</p>
-      <p class="hero-sub reveal" data-en="I design identities, profiles and visual content that look premium and speak clearly. Here is a curated selection of my work, grouped by collection.">أصمّم هويات وبروفايلات ومحتوى بصرياً يليق بالعلامة ويتحدث بوضوح. هنا مختارات من أعمالي مقسّمة حسب المجموعات.</p>
+      <p class="hero-role reveal" id="heroRole">مصممة جرافيك · هويات بصرية · بروفايلات شركات · مطبوعات</p>
+      <p class="hero-sub reveal" id="heroSub">أصمّم هويات وبروفايلات ومحتوى بصرياً يليق بالعلامة ويتحدث بوضوح. هنا مختارات من أعمالي مقسّمة حسب المجموعات.</p>
       <div class="hero-cta reveal">
         <a class="btn btn-gold" href="#work" data-en="Browse the work">تصفّح الأعمال</a>
         <a class="btn btn-ghost" href="#contact" data-en="Start a project">ابدأ مشروعك</a>
       </div>
+      <div class="social-row reveal" id="heroSocials" hidden></div>
       <dl class="stats reveal">
-        <div><dt class="gold-text">+120</dt><dd data-en="projects delivered">مشروع منجز</dd></div>
+        <div><dt class="gold-text" id="statProjects">+120</dt><dd data-en="projects delivered">مشروع منجز</dd></div>
         <div><dt class="gold-text" id="statCats">6</dt><dd data-en="active collections">مجموعات معروضة</dd></div>
-        <div><dt class="gold-text">+6</dt><dd data-en="years of experience">سنوات خبرة</dd></div>
+        <div><dt class="gold-text" id="statYears">+6</dt><dd data-en="years of experience">سنوات خبرة</dd></div>
       </dl>
     </div>
     <figure class="hero-art reveal">
       <div class="frame">
-        <img src="/.netlify/images?url=/img/hero.png&w=900&fm=webp&q=80"
-             srcset="/.netlify/images?url=/img/hero.png&w=600&fm=webp&q=80 600w, /.netlify/images?url=/img/hero.png&w=900&fm=webp&q=80 900w, /.netlify/images?url=/img/hero.png&w=1200&fm=webp&q=80 1200w"
-             sizes="(max-width: 900px) 92vw, 46vw" width="900" height="900" alt="مجموعة مطبوعات فاخرة: بروفايل شركة وبطاقات أعمال" fetchpriority="high">
+        <img id="heroImg" src="img/hero.webp" width="900" height="900" alt="مجموعة مطبوعات فاخرة: بروفايل شركة وبطاقات أعمال" fetchpriority="high">
       </div>
       <figcaption class="badge-seal" aria-hidden="true">
         <svg viewBox="0 0 120 120"><defs><path id="circ" d="M60,60 m-46,0 a46,46 0 1,1 92,0 a46,46 0 1,1 -92,0"/></defs>
-          <text><textPath href="#circ">AYA ELAGHA · GRAPHIC DESIGN · STUDIO ·</textPath></text></svg>
-        <b>أ</b>
+          <text><textPath href="#circ">AYA N. ELAGHA · GRAPHIC DESIGN · STUDIO ·</textPath></text></svg>
+        <img src="img/logo.webp" onerror="this.src='img/logo.png'" alt="">
       </figcaption>
     </figure>
   </section>
@@ -102,8 +130,8 @@ if(location.search.indexOf("intro")>-1)s=null;if(s||matchMedia("(prefers-reduced
   <section class="section" id="work">
     <header class="sec-head reveal">
       <span class="mono" data-en="Collections">المجموعات</span>
-      <h2 data-en="Work grouped by craft">أعمال مقسّمة حسب <em class="gold-text">الحِرفة</em></h2>
-      <p data-en="Pick a collection to focus on it, or browse them all.">اختر مجموعة للتركيز عليها، أو تصفّحها جميعاً.</p>
+      <h2><span data-en="Work grouped by">أعمال مقسّمة حسب</span> <em class="gold-text" data-en="craft">الحِرفة</em></h2>
+      <p data-en="Pick a collection to focus on it, or click any project to view full details.">اختر مجموعة للتركيز عليها، أو اضغط على أي مشروع لاستعراض تفاصيله وصورته.</p>
     </header>
     <div class="chips reveal" id="chips" role="tablist" aria-label="Categories"></div>
     <div class="collections" id="collections"></div>
@@ -114,7 +142,7 @@ if(location.search.indexOf("intro")>-1)s=null;if(s||matchMedia("(prefers-reduced
   <section class="section" id="services">
     <header class="sec-head reveal">
       <span class="mono" data-en="Services">الخدمات</span>
-      <h2 data-en="How I can help you">كيف يمكنني <em class="gold-text">مساعدتك؟</em></h2>
+      <h2><span data-en="How I can">كيف يمكنني</span> <em class="gold-text" data-en="help you?">مساعدتك؟</em></h2>
     </header>
     <div class="services" id="servicesGrid"></div>
   </section>
@@ -123,7 +151,7 @@ if(location.search.indexOf("intro")>-1)s=null;if(s||matchMedia("(prefers-reduced
   <section class="section" id="reviews">
     <header class="sec-head reveal">
       <span class="mono" data-en="Client stories">قصص العملاء</span>
-      <h2 data-en="What clients say">ماذا يقول <em class="gold-text">عملائي؟</em></h2>
+      <h2><span data-en="What clients">ماذا يقول</span> <em class="gold-text" data-en="say?">عملائي؟</em></h2>
       <p class="stars">5.0 <span>★★★★★</span></p>
     </header>
     <div class="reviews" id="reviewsGrid"></div>
@@ -134,14 +162,16 @@ if(location.search.indexOf("intro")>-1)s=null;if(s||matchMedia("(prefers-reduced
     <div class="contact-card reveal">
       <div class="contact-copy">
         <span class="mono" data-en="Let's work together">لنعمل معاً</span>
-        <h2 data-en="Got an idea or a project?">لديك فكرة <em class="gold-text">أو مشروع؟</em></h2>
+        <h2><span data-en="Got an idea">لديك فكرة</span> <em class="gold-text" data-en="or a project?">أو مشروع؟</em></h2>
         <p data-en="Tell me about it and I'll reply with an honest opinion, the right next step, and a clear idea of time and cost.">أخبرني عنها وسأردّ عليك برأي صادق، والخطوة المناسبة التالية، وتصوّر واضح للوقت والتكلفة.</p>
         <ul class="perks">
           <li data-en="An honest review of your current design">مراجعة صادقة لتصميمك الحالي</li>
           <li data-en="The right solution, nothing extra">الحل المناسب، بلا إضافات غير ضرورية</li>
           <li data-en="No commitment on your side">دون أي التزام من طرفك</li>
         </ul>
-        <a class="btn btn-ghost wa-btn" id="waBtn" hidden target="_blank" rel="noopener" data-en="Message me on WhatsApp">راسلني على واتساب</a>
+        <div class="direct-contacts" id="directContacts" hidden></div>
+        <div class="social-row" id="contactSocials" hidden></div>
+        <a class="btn btn-gold" id="waBtn" hidden target="_blank" rel="noopener" data-en="Message me on WhatsApp">راسلني على واتساب ↗</a>
       </div>
       <form class="contact-form" name="contact" method="POST" data-netlify="true" netlify-honeypot="bot-field" id="contactForm">
         <input type="hidden" name="form-name" value="contact">
@@ -159,13 +189,41 @@ if(location.search.indexOf("intro")>-1)s=null;if(s||matchMedia("(prefers-reduced
   </section>
 </main>
 
+<!-- ============ PROJECT CASE STUDY MODAL ============ -->
+<div class="modal-overlay" id="projectModal" aria-hidden="true" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <button type="button" class="modal-close" id="modalClose" aria-label="إغلاق">×</button>
+    <div class="modal-media"><img id="modalImg" src="" alt=""></div>
+    <div class="modal-body">
+      <div class="modal-meta">
+        <span class="modal-pill" id="modalCat"></span>
+        <span class="modal-pill" id="modalClient"></span>
+        <span class="mono" id="modalYear"></span>
+      </div>
+      <h3 id="modalTitle"></h3>
+      <p class="modal-desc" id="modalDesc"></p>
+      <div class="modal-actions">
+        <a class="btn btn-gold" id="modalWaBtn" hidden target="_blank" rel="noopener" data-en="Request similar via WhatsApp">اطلب مشروعاً مشابهاً عبر واتساب ↗</a>
+        <button type="button" class="btn btn-ghost" id="modalOrderBtn" data-en="Request similar project">اطلب مشروعاً مشابهاً</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Floating WhatsApp Button -->
+<a class="wa-float" id="waFloat" hidden target="_blank" rel="noopener" aria-label="WhatsApp" title="تواصل عبر واتساب">
+  <svg viewBox="0 0 24 24"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2m.01 1.67c2.2 0 4.26.86 5.82 2.42a8.225 8.225 0 0 1 2.41 5.83c0 4.54-3.7 8.23-8.24 8.23-1.48 0-2.93-.39-4.19-1.15l-.3-.17-3.12.82.83-3.04-.2-.32a8.188 8.188 0 0 1-1.26-4.38c.01-4.54 3.7-8.24 8.25-8.24m-4.53 4.5c-.22 0-.58.08-.88.42-.3.33-1.15 1.12-1.15 2.73s1.18 3.16 1.34 3.38c.16.22 2.31 3.53 5.6 4.95.78.34 1.39.54 1.87.69.78.25 1.5.21 2.06.13.63-.09 1.94-.79 2.21-1.56.27-.77.27-1.42.19-1.56-.08-.14-.3-.22-.63-.38-.33-.16-1.94-.96-2.24-1.07-.3-.11-.52-.16-.74.16-.22.33-.85 1.07-1.04 1.29-.19.22-.38.25-.71.08-.33-.16-1.39-.51-2.65-1.64-.98-.87-1.64-1.95-1.83-2.28-.19-.33-.02-.51.14-.67.15-.15.33-.38.49-.58.16-.19.22-.33.33-.55.11-.22.05-.41-.03-.58-.08-.16-.74-1.78-1.01-2.44-.27-.64-.54-.55-.74-.56h-.63Z"/></svg>
+</a>
+
 <footer class="foot">
-  <span>© <span id="year"></span> <span data-en="Aya Elagha · Graphic Designer">أية الاغا · مصممة جرافيك</span></span>
-  <a href="/admin" class="foot-admin" data-en="Control panel">لوحة التحكم</a>
+  <span>© <span id="year"></span> <span id="footName">آية الأغا · مصممة جرافيك</span></span>
+  <a href="admin.html" class="foot-admin" data-en="Control panel">لوحة التحكم</a>
 </footer>
 
-<script src="/js/data.js"></script>
-<script src="/js/site.js"></script>
-<script src="/js/intro.js"></script>
+<script src="js/config.js"></script>
+<script src="js/data.js"></script>
+<script src="js/store.js"></script>
+<script src="js/site.js"></script>
+<script src="js/intro.js"></script>
 </body>
 </html>
