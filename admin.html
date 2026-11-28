@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300..800&family=Aref+Ruqaa:wght@700&family=Cormorant+Garamond:ital,wght@0,500;1,500&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="css/base.css?v=5">
-<link rel="stylesheet" href="css/admin.css?v=5">
+<link rel="stylesheet" href="css/base.css?v=6">
+<link rel="stylesheet" href="css/admin.css?v=6">
 </head>
 <body>
 <div class="glow" aria-hidden="true"><i class="g1"></i><i class="g2"></i></div>
@@ -60,6 +60,18 @@
     </div>
   </header>
 
+  <!-- Global Sync Warning Banner (shown ONLY if js/config.js is missing the key) -->
+  <div class="sync-banner" id="globalSyncBanner" hidden>
+    <div class="sync-banner-copy">
+      <b>⚠ تنبيه هام: التعديلات تظهر على هذا الجهاز فقط حالياً!</b>
+      <p>مفتاح Supabase محفوظ في هذا المتصفح فقط وغير موجود داخل ملف <code>js/config.js</code> على GitHub. لكي يرى اللابتوب وكل الزوار تعديلاتك وصورك فوراً، انسخي الكود والصقيه داخل <code>js/config.js</code> مرة واحدة.</p>
+    </div>
+    <div class="sync-banner-actions">
+      <button type="button" class="btn btn-gold sm" id="bannerCopyCfg">نسخ كود config.js 📋</button>
+      <a class="btn btn-ghost sm" id="bannerGhLink" target="_blank" rel="noopener" hidden>فتح الملف في GitHub ↗</a>
+    </div>
+  </div>
+
   <div class="shell">
     <!-- Sidebar Navigation -->
     <aside class="sidebar" role="tablist">
@@ -89,6 +101,32 @@
           <div class="kpi"><span class="mono">السوشيال ميديا</span><b id="kpiSocials">0</b><span>روابط فعّالة</span></div>
           <div class="kpi"><span class="mono">آراء العملاء</span><b id="kpiReviews">0</b><span>تقييمات منشورة</span></div>
         </div>
+        <!-- Global Sync Radar -->
+        <div class="radar-card" id="syncRadar">
+          <div class="radar-head">
+            <h3>رادار المزامنة العالمية (ظهور الموقع للجميع)</h3>
+            <button type="button" class="btn btn-ghost sm" id="runDiagBtn">فحص ظهور الموقع للزوار 🔍</button>
+          </div>
+          <div class="radar-grid">
+            <div class="radar-item" id="radConfig">
+              <span class="r-lbl">ملف js/config.js (للأجهزة الأخرى)</span>
+              <span class="r-val" id="radConfigVal">جاري الفحص...</span>
+            </div>
+            <div class="radar-item" id="radCloud">
+              <span class="r-lbl">قاعدة بيانات Supabase</span>
+              <span class="r-val" id="radCloudVal">جاري الفحص...</span>
+            </div>
+            <div class="radar-item" id="radImages">
+              <span class="r-lbl">استضافة الصور السحابية</span>
+              <span class="r-val" id="radImagesVal">جاري الفحص...</span>
+            </div>
+          </div>
+          <div class="radar-foot">
+            <button type="button" class="btn btn-gold sm" id="migrateImgsBtn" hidden>ترقية ورفع الصور المحلية للسحابة ☁</button>
+            <span class="mono" id="radSummary"></span>
+          </div>
+        </div>
+
         <div class="summary">
           <div class="ring" id="ring" style="--p:0">
             <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><circle class="arc" cx="60" cy="60" r="52"/></svg>
@@ -317,9 +355,9 @@
 
 <div class="toast" id="toast" role="status"></div>
 
-<script src="js/config.js?v=5"></script>
-<script src="js/data.js?v=5"></script>
-<script src="js/store.js?v=5"></script>
-<script src="js/admin.js?v=5"></script>
+<script src="js/config.js?v=6"></script>
+<script src="js/data.js?v=6"></script>
+<script src="js/store.js?v=6"></script>
+<script src="js/admin.js?v=6"></script>
 </body>
 </html>

@@ -315,3 +315,46 @@ textarea{resize:vertical;min-height:84px}
 .g-btn.del:hover{background:#e05a6d;color:#fff;border-color:#e05a6d}
 .url-add-row{display:flex;gap:8px}
 .url-add-row input{flex:1}
+
+
+/* ---------- V6 GLOBAL VISIBILITY BANNER & SYNC RADAR ---------- */
+.sync-banner{
+  max-width:1280px;width:calc(100% - 40px);margin:16px auto 0;
+  padding:16px 20px;border-radius:20px;
+  border:1.5px solid rgba(240,152,163,.52);
+  background:linear-gradient(135deg,rgba(183,97,111,.24),rgba(62,21,32,.92));
+  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  box-shadow:0 18px 44px -20px rgba(0,0,0,.85);
+}
+.sync-banner-copy{display:grid;gap:4px;max-width:74ch}
+.sync-banner-copy b{color:#FDCDD7;font:700 15.5px var(--f-display)}
+.sync-banner-copy p{margin:0;font-size:13.5px;color:var(--fg);opacity:.92;line-height:1.65}
+.sync-banner-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+.radar-card{
+  padding:20px 22px;border-radius:22px;border:1px solid var(--line-2);
+  background:linear-gradient(160deg,rgba(62,21,32,.72),rgba(23,7,12,.94));
+  display:grid;gap:14px;
+}
+.radar-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.radar-head h3{margin:0;font:700 18px var(--f-display);color:var(--gold-2)}
+.radar-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.radar-item{
+  padding:14px 16px;border-radius:16px;border:1px solid var(--line);
+  background:rgba(23,7,12,.6);display:grid;gap:5px;
+}
+.radar-item .r-lbl{font-size:12.5px;color:var(--muted)}
+.radar-item .r-val{font:700 14.5px var(--f-display)}
+.radar-item.ok{border-color:rgba(155,224,181,.36)}
+.radar-item.ok .r-val{color:var(--ok)}
+.radar-item.warn{border-color:rgba(240,152,163,.42)}
+.radar-item.warn .r-val{color:var(--off)}
+.radar-foot{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
+.sync-badge.warn{border-color:rgba(240,152,163,.5);color:var(--off);background:rgba(240,152,163,.12)}
+.sync-badge.warn i{background:var(--off)}
+
+@media (max-width:860px){
+  .radar-grid{grid-template-columns:1fr}
+  .sync-banner{width:calc(100% - 28px);padding:14px 16px}
+}

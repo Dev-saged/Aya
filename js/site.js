@@ -541,10 +541,60 @@
 
   $("#year").textContent = new Date().getFullYear();
 
-  /* ---------- Boot ---------- */
-  applyLang();
-  window.AYAStore.loadState().then(({ state: loaded }) => {
-    state = loaded;
-    render();
+  /* ---------- Live Update Pill Toast ---------- */
+  let ltTimer;
+  function showLiveToast(msg) {
+    const el = $("#liveToast");
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(ltTimer);
+    ltTimer = setTimeout(() => el.classList.remove("show"), 3200);
+  }
+
+  /* ---------- Cross-Device Instant Auto-Sync Engine ---------- */
+  let lastCloudVersion = null;
+  let syncInFlight = false;
+
+  async function pullLatestFromCloud(notifyOnChange = false) {
+    if (syncInFlight) return;
+    syncInFlight = true;
+    try {
+      const { state: loaded, source, cloudUpdatedAt } = await window.AYAStore.loadState({ forceCloud: true });
+      const changed = cloudUpdatedAt && lastCloudVersion && cloudUpdatedAt !== lastCloudVersion;
+      if (cloudUpdatedAt) lastCloudVersion = cloudUpdatedAt;
+      state = loaded;
+      render();
+      if (notifyOnChange && changed && source === "cloud") {
+        showLiveToast(lang === "en" ? "Portfolio updated live ✦" : "تم تحديث المعرض تلقائياً ✦");
+      }
+    } finally {
+      syncInFlight = false;
+    }
+  }
+
+  async function checkCloudFreshness() {
+    if (document.hidden || syncInFlight) return;
+    const remoteTs = await window.AYAStore.checkFreshness();
+    if (remoteTs && remoteTs !== lastCloudVersion) {
+      await pullLatestFromCloud(true);
+    }
+  }
+
+  // Instant sync on returning to tab, focusing window, or saving from another tab
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkCloudFreshness(); });
+  window.addEventListener("focus", checkCloudFreshness);
+  window.addEventListener("storage", (e) => {
+    if (e.key === "aya_cms_state_v3") pullLatestFromCloud(true);
   });
+  setInterval(checkCloudFreshness, 15000);
+
+  /* ---------- Cloud-First Boot (Zero Flash of Fake Default Projects) ---------- */
+  const cloudCfg = window.AYAStore.getCloudConfig();
+  applyLang();
+  if (cloudCfg.connected) {
+    // Show clean shimmer placeholders during the ~200ms cloud fetch instead of default dummy cards
+    $("#collections").innerHTML = '<div class="coll-skeleton"></div><div class="coll-skeleton"></div>';
+  }
+  pullLatestFromCloud(false);
 })();

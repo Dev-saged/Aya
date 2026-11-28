@@ -49,7 +49,8 @@
       lastSavedAt = res.updatedAt;
       updateSyncBadge(res.confirmed ? "confirmed" : "local");
       if (res.saved === "cloud" && res.confirmed) {
-        toast(`${msg} — تم التأكيد السحابي ✓`);
+        toast(res.fromConfigFile ? `${msg} — متزامن للجميع الآن ✓` : `${msg} — محفوظ بسحابة جهازك (ضعي المفتاح في js/config.js ليظهر على اللابتوب)`);
+        refreshSyncRadar();
       } else {
         toast(`${msg} (محلي فقط — فعّل السحابة من js/config.js)`);
       }
@@ -61,23 +62,93 @@
     }
   }
 
+  function getConfigSnippet() {
+    const cfg = Store.getCloudConfig();
+    const url = Store.sanitizeUrl($("#cfgSupaUrl")?.value || cfg.url || "https://uzorxcowgrxpinzglosi.supabase.co");
+    const key = ($("#cfgSupaKey")?.value || cfg.key || "").trim();
+    const bucket = ($("#cfgBucket")?.value || cfg.bucket || "portfolio-images").trim() || "portfolio-images";
+    return `window.AYA_CONFIG = {\n  supabaseUrl: "${url}",\n  supabaseAnonKey: "${key}",\n  storageBucket: "${bucket}",\n  defaultPassword: "${Store.getEffectivePassword(state)}"\n};`;
+  }
+
+  async function copyConfigSnippet() {
+    const snippet = getConfigSnippet();
+    try {
+      await navigator.clipboard.writeText(snippet);
+      toast("تم نسخ كود js/config.js الجاهز ✓ — الصقيه في GitHub واحفظي");
+    } catch (_) {
+      prompt("انسخي كود js/config.js:", snippet);
+    }
+  }
+
+  function detectGithubConfigUrl() {
+    const host = location.hostname || "";
+    if (host.endsWith(".github.io")) {
+      const user = host.replace(".github.io", "");
+      const repo = (location.pathname.split("/").filter(Boolean)[0]) || "";
+      if (user && repo) return `https://github.com/${user}/${repo}/edit/main/js/config.js`;
+    }
+    return "";
+  }
+
   function updateSyncBadge(mode = null) {
     const b = $("#syncBadge");
-    if (!b) return;
+    const banner = $("#globalSyncBanner");
+    const ghLink = $("#bannerGhLink");
     const cfg = Store.getCloudConfig();
+
+    if (banner) {
+      banner.hidden = cfg.fromConfigFile;
+      const ghUrl = detectGithubConfigUrl();
+      if (ghLink && ghUrl) { ghLink.href = ghUrl; ghLink.hidden = false; }
+    }
+
+    if (!b) return;
     if (!cfg.connected) {
-      b.className = "sync-badge local";
-      b.innerHTML = "<i></i> وضع محلي (غير مربوط بـ Supabase)";
+      b.className = "sync-badge warn";
+      b.innerHTML = "<i></i> وضع محلي فقط (غير مربوط)";
       return;
     }
     if (mode === "error" || state._meta?.unsynced) {
-      b.className = "sync-badge local";
-      b.innerHTML = "<i></i> تعديلات بانتظار التأكيد — اضغطي تأكيد الحفظ";
+      b.className = "sync-badge warn";
+      b.innerHTML = "<i></i> بانتظار التأكيد — اضغطي تأكيد الحفظ";
+      return;
+    }
+    if (!cfg.fromConfigFile) {
+      b.className = "sync-badge warn";
+      b.innerHTML = "<i></i> سحابي على هذا الجهاز فقط (أضيفي المفتاح لـ config.js)";
       return;
     }
     const t = fmtTime(lastSavedAt);
     b.className = "sync-badge cloud";
-    b.innerHTML = t ? `<i></i> محفوظ ومؤكّد سحابياً ✓ (${t})` : "<i></i> متصل بـ Supabase (مؤكّد ✓)";
+    b.innerHTML = t ? `<i></i> متزامن للجميع ✓ (${t})` : "<i></i> متزامن عالمياً للجميع ✓";
+  }
+
+  async function refreshSyncRadar() {
+    const rc = $("#radConfig"), rcv = $("#radConfigVal");
+    const rd = $("#radCloud"), rdv = $("#radCloudVal");
+    const ri = $("#radImages"), riv = $("#radImagesVal");
+    const migBtn = $("#migrateImgsBtn"), sum = $("#radSummary");
+    if (!rc) return;
+
+    const d = await Store.runPublicDiagnostic(state);
+
+    rc.className = `radar-item ${d.configReady ? "ok" : "warn"}`;
+    rcv.textContent = d.configReady ? "جاهز للجميع ✓" : "ناقص المفتاح — لن يظهر على اللابتوب!";
+
+    rd.className = `radar-item ${d.publicReadOk ? "ok" : "warn"}`;
+    rdv.textContent = d.publicReadOk ? "قراءة وكتابة مباشرة ✓" : (d.publicReadError || "غير متصل");
+
+    ri.className = `radar-item ${d.base64Count === 0 ? "ok" : "warn"}`;
+    riv.textContent = d.base64Count === 0
+      ? "جميع الصور بروابط سحابية سريعة ✓"
+      : `${d.base64Count} صور محلية تحتاج ترقية للسحابة`;
+
+    if (migBtn) migBtn.hidden = !(d.base64Count > 0 && d.localConnected);
+    if (sum) {
+      sum.textContent = d.allGoodForEveryone
+        ? "✦ ممتاز! أي تعديل أو صورة تحفظينها الآن تظهر تلقائياً على اللابتوب وكل الهواتف."
+        : "⚠ اتبعي التنبيه بالأعلى لظهور التعديلات على اللابتوب ولكل الزوار فوراً.";
+    }
   }
 
   /* ---------- Login Screen: Show/Hide Password + Remember Me ---------- */
@@ -159,6 +230,7 @@
     renderSocials();
     renderServicesReviews();
     renderSettings();
+    refreshSyncRadar();
   }
 
   /* 1. OVERVIEW */
@@ -692,21 +764,48 @@
     renderAll();
   });
 
-  const copyConfigBtn = $("#copyConfigBtn");
-  if (copyConfigBtn) {
-    copyConfigBtn.addEventListener("click", async () => {
-      const url = Store.sanitizeUrl($("#cfgSupaUrl").value);
-      const key = $("#cfgSupaKey").value.trim();
-      const bucket = $("#cfgBucket").value.trim() || "portfolio-images";
-      const snippet = `window.AYA_CONFIG = {\n  supabaseUrl: "${url}",\n  supabaseAnonKey: "${key}",\n  storageBucket: "${bucket}",\n  defaultPassword: "${Store.getEffectivePassword(state)}"\n};`;
-      try {
-        await navigator.clipboard.writeText(snippet);
-        toast("تم نسخ كود js/config.js الجاهز ✓");
-      } catch (_) {
-        prompt("انسخي كود js/config.js:", snippet);
+  $("#copyConfigBtn")?.addEventListener("click", copyConfigSnippet);
+  $("#bannerCopyCfg")?.addEventListener("click", copyConfigSnippet);
+
+  $("#runDiagBtn")?.addEventListener("click", async () => {
+    toast("جاري فحص المزامنة العالمية...");
+    await refreshSyncRadar();
+    const d = await Store.runPublicDiagnostic(state);
+    toast(d.allGoodForEveryone ? "الفحص ناجح 100% — الموقع متزامن لكل الأجهزة ✓" : "توجد نقطة تحتاج ضبط في رادار المزامنة بالأعلى", !d.allGoodForEveryone);
+  });
+
+  $("#migrateImgsBtn")?.addEventListener("click", async () => {
+    const btn = $("#migrateImgsBtn");
+    btn.disabled = true;
+    toast("جاري ترقية ورفع الصور المحلية إلى سحابة Supabase...");
+    try {
+      const count = await Store.migrateBase64ToCloud(state, (done, total) => {
+        toast(`تم رفع ${done} من ${total} صور إلى السحابة...`);
+      });
+      if (count > 0) {
+        await persist(`تمت ترقية ${count} صور إلى السحابة بنجاح`);
+        renderAll();
       }
-    });
-  }
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // Auto-refresh Admin Dashboard if edited from another device while tab was in background
+  document.addEventListener("visibilitychange", async () => {
+    if (document.hidden || !stateReady || $("#app").hidden) return;
+    if ($("#projModal").classList.contains("open") || $("#catModal").classList.contains("open")) return;
+    const remoteTs = await Store.checkFreshness();
+    if (remoteTs && remoteTs !== lastSavedAt && !state._meta?.unsynced) {
+      const { state: loaded, cloudUpdatedAt } = await Store.loadState();
+      state = loaded;
+      lastSavedAt = cloudUpdatedAt || remoteTs;
+      renderAll();
+      toast("تمت مزامنة أحدث التعديلات من جهازك الآخر ✓");
+    }
+  });
 
   /* ---------- Enter Dashboard ---------- */
   function enterDashboard() {
