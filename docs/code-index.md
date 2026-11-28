@@ -4,7 +4,7 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 23 ملفاً · 4783 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> 23 ملفاً · 4775 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
 > الأكبر: admin.js 841 · site.css 687 · site.js 601 · store.js 461 · admin.html 364 · admin.css 361 · data.js 258 · index.html 250
 
 ### ./
@@ -28,7 +28,7 @@
 - repo-map.md (17)
 ### js/
 - admin.js (841)
-- config.example.js (15)
+- config.example.js (7)
 - config.js (7)
 - data.js (258)
 - intro.js (144)
