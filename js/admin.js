@@ -14,6 +14,7 @@
   let lastSavedAt = null;
   let projFilter = "all";
   let editingProjId = null;
+  let editingGallery = [];
   let editingCatSlug = null;
 
   /* ---------- Toast ---------- */
@@ -192,7 +193,7 @@
       <article class="p-card">
         <div class="p-thumb">
           <img src="${esc(p.img || "img/branding.webp")}" alt="" loading="lazy">
-          <span class="p-badge">${esc(catMap[p.cat] || p.cat)} · ${esc(p.year || "")}</span>
+          <span class="p-badge">${esc(catMap[p.cat] || p.cat)} · ${esc(p.year || "")}${(p.images && p.images.length > 1) ? ` · 🖼 ${p.images.length}` : ""}</span>
         </div>
         <div class="p-body">
           <h4>${esc(p.title.ar || p.title.en)}</h4>
@@ -210,10 +211,51 @@
 
   $("#projFilterCat").addEventListener("change", (e) => { projFilter = e.target.value; renderProjects(); });
 
+  function renderGalleryEditor() {
+    const grid = $("#pGalleryGrid");
+    if (!grid) return;
+    grid.innerHTML = editingGallery.map((url, i) => `
+      <div class="g-item${i === 0 ? " cover" : ""}" data-g-idx="${i}">
+        <img src="${esc(url)}" alt="">
+        ${i === 0 ? '<span class="g-cover-tag">غلاف ★</span>' : ""}
+        <div class="g-actions">
+          ${i > 0 ? '<button type="button" class="g-btn" data-g-act="cover" title="تعيين كغلاف">★</button>' : ""}
+          ${i > 0 ? '<button type="button" class="g-btn" data-g-act="prev" title="تقديم">→</button>' : ""}
+          ${i < editingGallery.length - 1 ? '<button type="button" class="g-btn" data-g-act="next" title="تأخير">←</button>' : ""}
+          <button type="button" class="g-btn del" data-g-act="del" title="حذف">×</button>
+        </div>
+      </div>`).join("");
+  }
+
+  $("#pGalleryGrid").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-g-act]");
+    if (!btn) return;
+    const idx = Number(btn.closest(".g-item").dataset.gIdx);
+    const act = btn.dataset.gAct;
+    if (act === "del") editingGallery.splice(idx, 1);
+    else if (act === "cover" && idx > 0) {
+      const [item] = editingGallery.splice(idx, 1);
+      editingGallery.unshift(item);
+    } else if (act === "prev" && idx > 0) {
+      [editingGallery[idx], editingGallery[idx - 1]] = [editingGallery[idx - 1], editingGallery[idx]];
+    } else if (act === "next" && idx < editingGallery.length - 1) {
+      [editingGallery[idx], editingGallery[idx + 1]] = [editingGallery[idx + 1], editingGallery[idx]];
+    }
+    renderGalleryEditor();
+  });
+
+  $("#pAddUrlBtn").addEventListener("click", () => {
+    const u = $("#pImgUrlInput").value.trim();
+    if (!u) return;
+    editingGallery.push(u);
+    $("#pImgUrlInput").value = "";
+    renderGalleryEditor();
+  });
+
   function openProjectEditor(projId = null) {
     editingProjId = projId;
     const p = projId ? state.projects.find((x) => x.id === projId) : null;
-    $("#projModalTitle").textContent = p ? "تعديل المشروع" : "إضافة مشروع جديد";
+    $("#projModalTitle").textContent = p ? "تعديل المشروع ومعرض صوره" : "إضافة مشروع جديد";
     $("#pCat").innerHTML = (state.categories || []).map((c) => `<option value="${esc(c.slug)}">${esc(c.name.ar)}</option>`).join("");
     $("#pTitleAr").value = p?.title?.ar || "";
     $("#pTitleEn").value = p?.title?.en || "";
@@ -223,10 +265,12 @@
     $("#pClientEn").value = p?.client?.en || "";
     $("#pDescAr").value = p?.desc?.ar || "";
     $("#pDescEn").value = p?.desc?.en || "";
-    $("#pImgUrl").value = p?.img || "";
-    $("#pImgFile").value = "";
-    const prev = $("#pImgPreview");
-    if (p?.img) { prev.src = p.img; prev.hidden = false; } else { prev.hidden = true; }
+    $("#pImgUrlInput").value = "";
+    $("#pImgFiles").value = "";
+    $("#pUploadBar").hidden = true;
+    $("#pUploadStatus").textContent = "";
+    editingGallery = p ? (Array.isArray(p.images) && p.images.length ? p.images.slice() : (p.img ? [p.img] : [])) : [];
+    renderGalleryEditor();
     $("#projModal").classList.add("open");
   }
 
@@ -234,28 +278,42 @@
   $("#closeProjModal").addEventListener("click", () => $("#projModal").classList.remove("open"));
   $("#projModal").addEventListener("click", (e) => { if (e.target === $("#projModal")) $("#projModal").classList.remove("open"); });
 
-  $("#pImgFile").addEventListener("change", async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    toast("جاري ضغط ورفع الصورة إلى السحابة...");
+  $("#pImgFiles").addEventListener("change", async (e) => {
+    const files = e.target.files;
+    if (!files || !files.length) return;
+    const bar = $("#pUploadBar"), fill = $("#pUploadFill"), st = $("#pUploadStatus");
+    bar.hidden = false; fill.style.width = "10%";
+    st.textContent = `جاري ضغط ورفع ${files.length} صور...`;
     try {
-      const { url, storage } = await Store.uploadImage(file);
-      $("#pImgUrl").value = url;
-      $("#pImgPreview").src = url;
-      $("#pImgPreview").hidden = false;
-      toast(storage === "cloud" ? "تم رفع الصورة سحابياً بنجاح ✓" : "تم تجهيز الصورة محلياً");
+      const results = await Store.uploadImages(files, (done, total) => {
+        fill.style.width = `${Math.round((done / total) * 100)}%`;
+        st.textContent = `تم رفع ${done} من ${total} صور ✓`;
+      });
+      results.forEach((r) => { if (r && r.url) editingGallery.push(r.url); });
+      renderGalleryEditor();
+      const cloudCount = results.filter((r) => r.storage === "cloud").length;
+      toast(cloudCount ? `تم رفع ${results.length} صور سحابياً بنجاح ✓` : `تم تجهيز ${results.length} صور`);
+      setTimeout(() => { bar.hidden = true; }, 1200);
     } catch (err) {
+      st.textContent = err.message;
       toast(err.message, true);
+    } finally {
+      e.target.value = "";
     }
   });
 
   $("#projForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const extraUrl = $("#pImgUrlInput").value.trim();
+    if (extraUrl) editingGallery.push(extraUrl);
+    const catObj = (state.categories || []).find((c) => c.slug === $("#pCat").value);
+    const finalImgs = editingGallery.length ? editingGallery.slice() : [(catObj && catObj.img) || "img/branding.webp"];
     const obj = {
       id: editingProjId || `p-${Date.now()}`,
       cat: $("#pCat").value,
       year: $("#pYear").value.trim() || String(new Date().getFullYear()),
-      img: $("#pImgUrl").value.trim() || "img/branding.webp",
+      img: finalImgs[0],
+      images: finalImgs,
       title: { ar: $("#pTitleAr").value.trim(), en: $("#pTitleEn").value.trim() || $("#pTitleAr").value.trim() },
       client: { ar: $("#pClientAr").value.trim(), en: $("#pClientEn").value.trim() || $("#pClientAr").value.trim() },
       desc: { ar: $("#pDescAr").value.trim(), en: $("#pDescEn").value.trim() || $("#pDescAr").value.trim() }
@@ -446,6 +504,7 @@
     $("#prEmail").value = P.email || "";
     $("#prLocationAr").value = P.location?.ar || "";
     $("#prHeroImg").value = P.heroImg || "img/hero.webp";
+    const hp = $("#prHeroPreview"); if (hp && P.heroImg) { hp.src = P.heroImg; hp.hidden = false; }
   }
 
   $("#prHeroFile").addEventListener("change", async (e) => {
@@ -455,6 +514,7 @@
     try {
       const { url, storage } = await Store.uploadImage(file);
       $("#prHeroImg").value = url;
+      const hp = $("#prHeroPreview"); if (hp) { hp.src = url; hp.hidden = false; }
       toast(storage === "cloud" ? "تم رفع الصورة سحابياً ✓ — اضغطي حفظ التعديلات" : "تم تجهيز الصورة — اضغطي حفظ التعديلات");
     } catch (err) { toast(err.message, true); }
   });
@@ -631,6 +691,22 @@
     await persist("تمت استعادة البيانات الافتراضية");
     renderAll();
   });
+
+  const copyConfigBtn = $("#copyConfigBtn");
+  if (copyConfigBtn) {
+    copyConfigBtn.addEventListener("click", async () => {
+      const url = Store.sanitizeUrl($("#cfgSupaUrl").value);
+      const key = $("#cfgSupaKey").value.trim();
+      const bucket = $("#cfgBucket").value.trim() || "portfolio-images";
+      const snippet = `window.AYA_CONFIG = {\n  supabaseUrl: "${url}",\n  supabaseAnonKey: "${key}",\n  storageBucket: "${bucket}",\n  defaultPassword: "${Store.getEffectivePassword(state)}"\n};`;
+      try {
+        await navigator.clipboard.writeText(snippet);
+        toast("تم نسخ كود js/config.js الجاهز ✓");
+      } catch (_) {
+        prompt("انسخي كود js/config.js:", snippet);
+      }
+    });
+  }
 
   /* ---------- Enter Dashboard ---------- */
   function enterDashboard() {

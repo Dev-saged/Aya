@@ -1,5 +1,5 @@
 /* =====================================================================
-   AYA ELAGHA PORTFOLIO — Dynamic Frontend Engine
+   AYA ELAGHA PORTFOLIO — Dynamic Interactive Frontend Engine v5
    ===================================================================== */
 (() => {
   const root = document.documentElement;
@@ -10,6 +10,14 @@
   window.lang = lang;
   let state = window.AYAStore.resetDefaults();
   let activeCat = "all";
+
+  // Carousel state
+  let galleryImgs = [];
+  let slideIdx = 0;
+
+  // Smart WhatsApp visibility state
+  let contactInView = false;
+  let overlayOpen = false;
 
   const T = (o) => {
     if (!o) return "";
@@ -29,14 +37,69 @@
     dribbble: '<svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2Zm6.605 4.61a8.502 8.502 0 0 1 1.93 5.314c-.281-.054-3.101-.629-5.943-.271-.065-.141-.12-.293-.184-.445a25.416 25.416 0 0 0-.564-1.236c3.145-1.28 4.577-3.124 4.761-3.362ZM12 3.475c2.17 0 4.154.813 5.662 2.148-.152.216-1.443 1.941-4.48 3.08-1.399-2.57-2.95-4.675-3.189-5A8.687 8.687 0 0 1 12 3.475Zm-3.633.803a53.896 53.896 0 0 1 3.167 4.935c-3.992 1.063-7.517 1.04-7.896 1.04a8.581 8.581 0 0 1 4.729-5.975ZM3.453 12.01v-.26c.37.01 4.512.065 8.775-1.215.25.477.477.965.694 1.453-.109.033-.228.065-.336.098-4.404 1.42-6.747 5.303-6.942 5.629a8.522 8.522 0 0 1-2.19-5.705ZM12 20.547a8.482 8.482 0 0 1-5.239-1.8c.152-.315 1.888-3.656 6.703-5.337.022-.01.033-.01.054-.022a35.318 35.318 0 0 1 1.823 6.475 8.4 8.4 0 0 1-3.341.684Zm4.761-1.465c-.086-.52-.542-3.015-1.659-6.084 2.679-.423 5.022.271 5.314.369a8.468 8.468 0 0 1-3.655 5.715Z"/></svg>'
   };
 
-  /* ---------- Reading Progress Bar ---------- */
-  const progressBar = $("#readProgress");
-  if (progressBar) {
-    window.addEventListener("scroll", () => {
-      const h = document.documentElement.scrollHeight - window.innerHeight;
-      progressBar.style.width = h > 0 ? `${Math.min(100, (window.scrollY / h) * 100)}%` : "0%";
-    }, { passive: true });
+  /* ---------- Clean URL Smooth Navigation (NO #top or #hash clutter!) ---------- */
+  function cleanUrl() {
+    if (location.hash) {
+      try { history.replaceState(null, "", location.pathname + location.search); } catch (_) {}
+    }
   }
+  cleanUrl();
+
+  function smoothJump(targetSel) {
+    if (!targetSel || targetSel === "#top") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      cleanUrl();
+      return;
+    }
+    const target = $(targetSel);
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+      cleanUrl();
+    }
+  }
+
+  // Intercept ALL internal anchor clicks (including top brand logo & nav links)
+  document.addEventListener("click", (e) => {
+    const link = e.target.closest('a[href^="#"]');
+    if (!link) return;
+    const href = link.getAttribute("href");
+    if (!href || href === "#") return;
+    e.preventDefault();
+    if (drawer && drawer.classList.contains("open")) setDrawer(false);
+    smoothJump(href);
+  });
+
+  /* ---------- Smart Non-Obstructive WhatsApp Visibility ---------- */
+  function syncWaFloat() {
+    const waFloat = $("#waFloat");
+    if (!waFloat || waFloat.hidden) return;
+    waFloat.classList.toggle("hidden-smart", contactInView || overlayOpen);
+  }
+
+  if ("IntersectionObserver" in window && $("#contact")) {
+    new IntersectionObserver((entries) => {
+      contactInView = entries[0].isIntersecting;
+      syncWaFloat();
+    }, { threshold: 0.15 }).observe($("#contact"));
+  }
+
+  /* ---------- Scroll Progress + Scroll-Spy Active Nav ---------- */
+  const progressBar = $("#readProgress");
+  const navLinks = [...document.querySelectorAll('.links a[href^="#"]')];
+  const spySections = navLinks.map((a) => ({ a, el: $(a.getAttribute("href")) })).filter((x) => x.el);
+
+  window.addEventListener("scroll", () => {
+    const y = window.scrollY;
+    if (progressBar) {
+      const h = document.documentElement.scrollHeight - window.innerHeight;
+      progressBar.style.width = h > 0 ? `${Math.min(100, (y / h) * 100)}%` : "0%";
+    }
+    let current = null;
+    for (const s of spySections) {
+      if (s.el.getBoundingClientRect().top <= 140) current = s.a;
+    }
+    navLinks.forEach((a) => a.classList.toggle("active", a === current));
+  }, { passive: true });
 
   /* ---------- Glassmorphism Mobile Drawer ---------- */
   const menuBtn = $("#menuBtn"), drawer = $("#mobileDrawer"), backdrop = $("#drawerBackdrop"), drawerClose = $("#drawerClose");
@@ -46,12 +109,13 @@
     backdrop.classList.toggle("open", open);
     menuBtn.classList.toggle("open", open);
     menuBtn.setAttribute("aria-expanded", String(open));
-    document.body.style.overflow = open ? "hidden" : "";
+    overlayOpen = open || (modal && modal.classList.contains("open"));
+    document.body.style.overflow = overlayOpen ? "hidden" : "";
+    syncWaFloat();
   }
   menuBtn && menuBtn.addEventListener("click", () => setDrawer(!drawer.classList.contains("open")));
   drawerClose && drawerClose.addEventListener("click", () => setDrawer(false));
   backdrop && backdrop.addEventListener("click", () => setDrawer(false));
-  drawer && drawer.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => setDrawer(false)));
 
   /* ---------- Language Switching ---------- */
   function applyLang() {
@@ -89,7 +153,6 @@
     const nameStr = T(P.name) || (lang === "en" ? "Aya N. Elagha" : "آية الأغا");
     document.title = lang === "en" ? `${nameStr} · Portfolio` : `${nameStr} · معرض الأعمال`;
 
-    // Brand & Hero dynamic fields
     $("#brandName").textContent = nameStr;
     $("#drawerBrandName").textContent = nameStr;
     $("#heroTag").textContent = T(P.heroTag);
@@ -103,20 +166,24 @@
     $("#statYears").textContent = P.statYears || "+6";
     if (P.heroImg) $("#heroImg").src = P.heroImg;
 
-    // Social Media Bars (Hero, Contact, Drawer, Footer)
+    // Social Media Bars
     const socHTML = buildSocialsHTML();
     ["#heroSocials", "#contactSocials", "#drawerSocials"].forEach((sel) => {
       const box = $(sel);
       if (box) { box.innerHTML = socHTML; box.hidden = !socHTML; }
     });
 
-    // Direct Contact Buttons & Floating WhatsApp
+    // Direct Contact Buttons & Smart Floating WhatsApp
     const waDigits = (P.whatsapp || "").replace(/[^\d]/g, "");
     const waFloat = $("#waFloat"), waBtn = $("#waBtn");
     if (waDigits) {
-      const waHref = `https://wa.me/${waDigits}`;
+      const defaultWaMsg = lang === "en"
+        ? "Hello Aya! I visited your portfolio and would like to discuss a design project."
+        : "مرحباً آية، زرت معرض أعمالك وأرغب بالاستفسار عن مشروع تصميم.";
+      const waHref = `https://wa.me/${waDigits}?text=${encodeURIComponent(defaultWaMsg)}`;
       waFloat.href = waHref; waFloat.hidden = false;
       waBtn.href = waHref; waBtn.hidden = false;
+      syncWaFloat();
     } else {
       waFloat.hidden = true;
       waBtn.hidden = true;
@@ -147,40 +214,52 @@
       ...cats.map((c) => `<button class="chip${activeCat === c.slug ? " on" : ""}" data-cat="${esc(c.slug)}" role="tab">${esc(T(c.name))} <small>${byCat(c.slug).length}</small></button>`)
     ].join("") : "";
 
-    // Collections Showcase
+    // Collections Showcase (Cover image is also clickable to open first project!)
     $("#collections").innerHTML = cats.map((c, i) => {
       const projs = byCat(c.slug);
       const cover = c.img || "img/branding.webp";
+      const firstId = projs[0]?.id || "";
       return `<article class="coll reveal in${activeCat !== "all" && activeCat !== c.slug ? " hide" : ""}" data-cat="${esc(c.slug)}">
-        <div class="coll-img">
+        <div class="coll-img" ${firstId ? `data-proj-id="${esc(firstId)}" role="button" tabindex="0" aria-label="${esc(T(c.name))}"` : ""}>
           <img loading="lazy" src="${esc(cover)}" alt="${esc(T(c.name))}">
           <span class="coll-num">${String(i + 1).padStart(2, "0")} / ${String(cats.length).padStart(2, "0")}</span>
+          ${firstId ? `<span class="coll-open-hint">${lang === "en" ? "Open gallery ↗" : "استعراض المعرض ↗"}</span>` : ""}
         </div>
         <div class="coll-body">
           <span class="mono">${lang === "en" ? "Collection" : "مجموعة"}</span>
           <h3>${esc(T(c.name))}</h3>
           <p class="coll-kicker">${esc(T(c.kicker))}</p>
           <p class="coll-desc">${esc(T(c.desc))}</p>
-          ${projs.length ? `<ul class="plist">${projs.map((p) => `
-            <li>
+          ${projs.length ? `<ul class="plist">${projs.map((p) => {
+            const imgs = Array.isArray(p.images) && p.images.length ? p.images : [p.img || cover];
+            return `<li>
               <button type="button" class="proj-trigger" data-proj-id="${esc(p.id)}">
-                <span class="proj-thumb"><img loading="lazy" src="${esc(p.img || cover)}" alt=""></span>
+                <span class="proj-thumb">
+                  <img loading="lazy" src="${esc(imgs[0] || cover)}" alt="">
+                  ${imgs.length > 1 ? `<span class="proj-count-badge">${imgs.length}</span>` : ""}
+                </span>
                 <span class="proj-title">${esc(T(p.title))}</span>
                 <span class="proj-cat">${esc(T(p.client))}</span>
                 <time class="proj-year">${esc(p.year || "")}</time>
                 <span class="proj-arrow" aria-hidden="true">${lang === "en" ? "→" : "←"}</span>
               </button>
-            </li>`).join("")}</ul>` : `<p class="mono" style="margin-top:auto">${lang === "en" ? "Projects coming soon" : "مشاريع قريباً"}</p>`}
+            </li>`;
+          }).join("")}</ul>` : `<p class="mono" style="margin-top:auto">${lang === "en" ? "Projects coming soon" : "مشاريع قريباً"}</p>`}
         </div>
       </article>`;
     }).join("");
     $("#emptyWork").hidden = cats.length > 0;
 
-    // Services (filtered by enabled categories or general)
+    // Interactive Services Cards (Clicking any service jumps to Contact & pre-fills it!)
     const onSet = new Set(cats.map((c) => c.slug));
     const shownServices = (state.services || []).filter((s) => !s.cat || onSet.has(s.cat));
     $("#servicesGrid").innerHTML = shownServices.map((s) =>
-      `<article class="svc"><i>${esc(s.icon || "◆")}</i><h3>${esc(T(s.title))}</h3><p>${esc(T(s.desc))}</p></article>`
+      `<article class="svc" data-srv-cat="${esc(s.cat || "other")}" data-srv-title="${esc(T(s.title))}" role="button" tabindex="0">
+        <i>${esc(s.icon || "◆")}</i>
+        <h3>${esc(T(s.title))}</h3>
+        <p>${esc(T(s.desc))}</p>
+        <span class="svc-cta">${lang === "en" ? "Request service →" : "اطلب هذه الخدمة ←"}</span>
+      </article>`
     ).join("");
     $("#services").hidden = !shownServices.length;
 
@@ -200,9 +279,32 @@
     $("#formCategory").innerHTML = cats.map((c) => `<option value="${esc(c.slug)}">${esc(T(c.name))}</option>`).join("") +
       `<option value="other">${lang === "en" ? "Other" : "أخرى"}</option>`;
 
-    // Footer Name
     $("#footName").textContent = lang === "en" ? `${nameStr} · Graphic Designer` : `${nameStr} · مصممة جرافيك`;
   }
+
+  /* ---------- Interactive Stats & Services Click Handlers ---------- */
+  document.querySelectorAll(".stats div").forEach((el) => {
+    el.addEventListener("click", () => smoothJump("#work"));
+  });
+
+  $("#servicesGrid").addEventListener("click", (e) => {
+    const card = e.target.closest(".svc");
+    if (!card) return;
+    const cat = card.dataset.srvCat;
+    const title = card.dataset.srvTitle;
+    if (cat && $("#formCategory")) {
+      const opt = [...$("#formCategory").options].find((o) => o.value === cat);
+      if (opt) $("#formCategory").value = cat;
+    }
+    const msgBox = $("#contactForm textarea[name=message]");
+    if (msgBox) {
+      msgBox.value = lang === "en"
+        ? `Hello! I would like to request the service: ${title}`
+        : `مرحباً، أرغب في طلب خدمة: ${title}`;
+    }
+    smoothJump("#contact");
+    setTimeout(() => $("#contactForm input[name=name]")?.focus(), 550);
+  });
 
   /* ---------- Category Chip Filtering ---------- */
   $("#chips").addEventListener("click", (e) => {
@@ -213,16 +315,127 @@
     document.querySelectorAll(".coll").forEach((el) => el.classList.toggle("hide", activeCat !== "all" && el.dataset.cat !== activeCat));
   });
 
-  /* ---------- Interactive Project Case Study Modal ---------- */
+  /* ---------- Multi-Image Touch-Swipe Carousel inside Project Modal ---------- */
   const modal = $("#projectModal"), modalClose = $("#modalClose");
+  const viewport = $("#carouselViewport"), track = $("#carouselTrack");
+  const prevBtn = $("#carouselPrev"), nextBtn = $("#carouselNext");
+  const counterEl = $("#carouselCounter"), thumbsEl = $("#carouselThumbs");
+  const swipeHint = $("#swipeHint"), zoomBtn = $("#carouselZoom");
+  const zoomOverlay = $("#zoomOverlay"), zoomImg = $("#zoomImg"), zoomClose = $("#zoomClose");
+
+  function goToSlide(idx, animate = true) {
+    if (!galleryImgs.length) return;
+    slideIdx = Math.max(0, Math.min(galleryImgs.length - 1, idx));
+    track.classList.toggle("dragging", !animate);
+    track.style.transform = `translate3d(${-slideIdx * 100}%, 0, 0)`;
+    counterEl.textContent = `${slideIdx + 1} / ${galleryImgs.length}`;
+    thumbsEl.querySelectorAll(".c-thumb").forEach((t, i) => {
+      t.classList.toggle("on", i === slideIdx);
+      if (i === slideIdx) t.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    });
+    prevBtn.hidden = galleryImgs.length <= 1 || slideIdx === 0;
+    nextBtn.hidden = galleryImgs.length <= 1 || slideIdx === galleryImgs.length - 1;
+  }
+
+  prevBtn && prevBtn.addEventListener("click", () => goToSlide(slideIdx - 1));
+  nextBtn && nextBtn.addEventListener("click", () => goToSlide(slideIdx + 1));
+  thumbsEl && thumbsEl.addEventListener("click", (e) => {
+    const b = e.target.closest(".c-thumb");
+    if (b) goToSlide(Number(b.dataset.idx));
+  });
+
+  // Smooth Touch & Mouse Drag Swipe
+  let startX = 0, startY = 0, deltaX = 0, isDragging = false, lockAxis = null;
+
+  function onDragStart(x, y) {
+    if (galleryImgs.length <= 1) return;
+    startX = x; startY = y; deltaX = 0; isDragging = true; lockAxis = null;
+    track.classList.add("dragging");
+  }
+  function onDragMove(x, y, e) {
+    if (!isDragging) return;
+    const dx = x - startX, dy = y - startY;
+    if (!lockAxis) {
+      if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
+        lockAxis = Math.abs(dx) >= Math.abs(dy) ? "x" : "y";
+      } else return;
+    }
+    if (lockAxis === "y") { isDragging = false; track.classList.remove("dragging"); return; }
+    if (e && e.cancelable) e.preventDefault();
+    deltaX = dx;
+    const w = viewport.clientWidth || 320;
+    const pct = (dx / w) * 100;
+    // Slight rubber-band resistance at first/last edges
+    const edgeResist = (slideIdx === 0 && dx > 0) || (slideIdx === galleryImgs.length - 1 && dx < 0) ? 0.32 : 1;
+    track.style.transform = `translate3d(${(-slideIdx * 100) + pct * edgeResist}%, 0, 0)`;
+  }
+  function onDragEnd() {
+    if (!isDragging) return;
+    isDragging = false;
+    track.classList.remove("dragging");
+    if (Math.abs(deltaX) > 42) {
+      if (deltaX < 0 && slideIdx < galleryImgs.length - 1) goToSlide(slideIdx + 1);
+      else if (deltaX > 0 && slideIdx > 0) goToSlide(slideIdx - 1);
+      else goToSlide(slideIdx);
+    } else {
+      goToSlide(slideIdx);
+    }
+    if (swipeHint) swipeHint.hidden = true;
+  }
+
+  if (viewport) {
+    viewport.addEventListener("touchstart", (e) => onDragStart(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+    viewport.addEventListener("touchmove", (e) => onDragMove(e.touches[0].clientX, e.touches[0].clientY, e), { passive: false });
+    viewport.addEventListener("touchend", onDragEnd, { passive: true });
+    viewport.addEventListener("touchcancel", onDragEnd, { passive: true });
+    viewport.addEventListener("mousedown", (e) => onDragStart(e.clientX, e.clientY));
+    window.addEventListener("mousemove", (e) => { if (isDragging) onDragMove(e.clientX, e.clientY, e); });
+    window.addEventListener("mouseup", onDragEnd);
+  }
+
+  // Fullscreen Zoom Lightbox
+  function openZoom() {
+    if (!galleryImgs[slideIdx] || !zoomOverlay) return;
+    zoomImg.src = galleryImgs[slideIdx];
+    zoomOverlay.classList.add("open");
+    zoomOverlay.setAttribute("aria-hidden", "false");
+  }
+  function closeZoom() {
+    if (!zoomOverlay) return;
+    zoomOverlay.classList.remove("open");
+    zoomOverlay.setAttribute("aria-hidden", "true");
+  }
+  zoomBtn && zoomBtn.addEventListener("click", openZoom);
+  zoomClose && zoomClose.addEventListener("click", closeZoom);
+  zoomOverlay && zoomOverlay.addEventListener("click", (e) => { if (e.target === zoomOverlay) closeZoom(); });
+
   function openProjectModal(projId) {
     const p = (state.projects || []).find((x) => x.id === projId);
     if (!p) return;
     const catObj = (state.categories || []).find((c) => c.slug === p.cat);
     const title = T(p.title);
     const catName = catObj ? T(catObj.name) : "";
-    $("#modalImg").src = p.img || (catObj && catObj.img) || "img/branding.webp";
-    $("#modalImg").alt = title;
+    const fallback = (catObj && catObj.img) || "img/branding.webp";
+
+    galleryImgs = (Array.isArray(p.images) && p.images.length) ? p.images : [p.img || fallback];
+    slideIdx = 0;
+
+    track.innerHTML = galleryImgs.map((src, i) =>
+      `<div class="carousel-slide"><img src="${esc(src)}" alt="${esc(title)} (${i + 1})" loading="${i === 0 ? "eager" : "lazy"}"></div>`
+    ).join("");
+
+    thumbsEl.innerHTML = galleryImgs.length > 1
+      ? galleryImgs.map((src, i) => `<button type="button" class="c-thumb${i === 0 ? " on" : ""}" data-idx="${i}" aria-label="Image ${i + 1}"><img src="${esc(src)}" alt=""></button>`).join("")
+      : "";
+    thumbsEl.hidden = galleryImgs.length <= 1;
+    counterEl.hidden = galleryImgs.length <= 1;
+    if (swipeHint) {
+      swipeHint.hidden = galleryImgs.length <= 1;
+      swipeHint.textContent = lang === "en" ? "← Swipe images →" : "← اسحب للتنقل بين الصور →";
+    }
+
+    goToSlide(0, false);
+
     $("#modalCat").textContent = catName;
     $("#modalClient").textContent = T(p.client);
     $("#modalClient").hidden = !T(p.client);
@@ -252,18 +465,23 @@
           ? `I would like to discuss a project similar to: ${title}`
           : `أرغب في تنفيذ مشروع مشابه لـ: ${title}`;
       }
-      $("#contact").scrollIntoView({ behavior: "smooth" });
+      smoothJump("#contact");
     };
 
     modal.classList.add("open");
     modal.setAttribute("aria-hidden", "false");
+    overlayOpen = true;
     document.body.style.overflow = "hidden";
+    syncWaFloat();
   }
 
   function closeProjectModal() {
+    closeZoom();
     modal.classList.remove("open");
     modal.setAttribute("aria-hidden", "true");
-    document.body.style.overflow = "";
+    overlayOpen = drawer && drawer.classList.contains("open");
+    document.body.style.overflow = overlayOpen ? "hidden" : "";
+    syncWaFloat();
   }
 
   $("#collections").addEventListener("click", (e) => {
@@ -272,14 +490,20 @@
   });
   modalClose && modalClose.addEventListener("click", closeProjectModal);
   modal && modal.addEventListener("click", (e) => { if (e.target === modal) closeProjectModal(); });
+
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
-      if (modal.classList.contains("open")) closeProjectModal();
-      if (drawer && drawer.classList.contains("open")) setDrawer(false);
+      if (zoomOverlay && zoomOverlay.classList.contains("open")) return closeZoom();
+      if (modal.classList.contains("open")) return closeProjectModal();
+      if (drawer && drawer.classList.contains("open")) return setDrawer(false);
+    }
+    if (modal.classList.contains("open") && galleryImgs.length > 1) {
+      if (e.key === "ArrowRight") goToSlide(slideIdx + 1);
+      if (e.key === "ArrowLeft") goToSlide(slideIdx - 1);
     }
   });
 
-  /* ---------- Contact Form (Smart: Netlify + WhatsApp Fallback) ---------- */
+  /* ---------- Contact Form ---------- */
   $("#contactForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = e.target, msg = $("#formMsg"), btn = f.querySelector("button[type=submit]");

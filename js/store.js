@@ -1,5 +1,5 @@
 /* =====================================================================
-   AYA ELAGHA STUDIO — Bulletproof Hybrid Cloud (Supabase) CMS Engine v3
+   AYA ELAGHA STUDIO — Bulletproof Hybrid Cloud (Supabase) CMS Engine v5
    ===================================================================== */
 window.AYAStore = (() => {
   const STATE_KEY = "aya_cms_state_v3";
@@ -9,7 +9,6 @@ window.AYAStore = (() => {
 
   const clone = (o) => JSON.parse(JSON.stringify(o));
 
-  // Auto-clean URL even if user pastes /rest/v1 or trailing slashes
   function sanitizeUrl(raw) {
     return String(raw || "")
       .trim()
@@ -18,7 +17,6 @@ window.AYAStore = (() => {
       .replace(/\/+$/, "");
   }
 
-  // Supports BOTH new Supabase Publishable Keys (sb_publishable_...) AND legacy anon JWT (eyJ...)
   function buildHeaders(key, extra = {}) {
     const h = { apikey: key, ...extra };
     if (String(key).startsWith("eyJ")) {
@@ -49,9 +47,25 @@ window.AYAStore = (() => {
     return getCloudConfig();
   }
 
+  function normalizeProjects(list) {
+    if (!Array.isArray(list)) return [];
+    return list.map((p) => {
+      const imgs = Array.isArray(p.images) && p.images.length
+        ? p.images.filter((u) => typeof u === "string" && u.trim())
+        : (p.img && String(p.img).trim() ? [String(p.img).trim()] : []);
+      const cover = imgs[0] || p.img || "img/branding.webp";
+      return {
+        ...p,
+        img: cover,
+        images: imgs.length ? imgs : [cover]
+      };
+    });
+  }
+
   function mergeWithDefaults(raw) {
     const def = clone(window.AYA_DEFAULTS);
     if (!raw || typeof raw !== "object") {
+      def.projects = normalizeProjects(def.projects);
       def._meta = { updatedAt: 0 };
       return def;
     }
@@ -59,7 +73,7 @@ window.AYAStore = (() => {
       profile: Object.assign({}, def.profile, raw.profile || {}),
       socials: Array.isArray(raw.socials) && raw.socials.length ? raw.socials : def.socials,
       categories: Array.isArray(raw.categories) && raw.categories.length ? raw.categories : def.categories,
-      projects: Array.isArray(raw.projects) ? raw.projects : def.projects,
+      projects: normalizeProjects(Array.isArray(raw.projects) ? raw.projects : def.projects),
       services: Array.isArray(raw.services) ? raw.services : def.services,
       reviews: Array.isArray(raw.reviews) ? raw.reviews : def.reviews,
       security: Object.assign({}, def.security, raw.security || {}),
@@ -93,7 +107,6 @@ window.AYAStore = (() => {
     }
 
     try {
-      // Cache-busting timestamp ensures mobile browsers NEVER serve stale 10-min-old data
       const res = await fetch(
         `${cloud.url}/rest/v1/portfolio_state?id=eq.main&select=data,updated_at&_t=${Date.now()}`,
         {
@@ -106,8 +119,6 @@ window.AYAStore = (() => {
       );
 
       if (!res.ok) {
-        const errTxt = await res.text().catch(() => res.statusText);
-        console.error("Supabase read failed:", res.status, errTxt);
         return { state: local, source: "cloud-error", error: `خطأ قراءة السحابة (${res.status})` };
       }
 
@@ -117,7 +128,6 @@ window.AYAStore = (() => {
         const cloudTs = Number(cloudState._meta?.updatedAt || Date.parse(rows[0].updated_at) || 0);
         const localTs = Number(local._meta?.updatedAt || 0);
 
-        // Protect against wiping newer unsynced local edits if a previous save had a network hiccup
         if (localTs > cloudTs && local._meta?.unsynced) {
           return { state: local, source: "local-unsynced", cloudUpdatedAt: rows[0].updated_at };
         }
@@ -127,10 +137,8 @@ window.AYAStore = (() => {
         return { state: cloudState, source: "cloud", cloudUpdatedAt: rows[0].updated_at };
       }
 
-      // Cloud table is reachable but empty (first time)
       return { state: local, source: "cloud-empty", cloudUpdatedAt: null };
     } catch (err) {
-      console.warn("Supabase fetch error:", err);
       return { state: local, source: "cloud-error", error: "تعذّر الاتصال بالسحابة" };
     }
   }
@@ -146,7 +154,6 @@ window.AYAStore = (() => {
       return { saved: "local", confirmed: false, updatedAt: new Date(now).toISOString() };
     }
 
-    // Confirmed Upsert with return=representation so Supabase MUST echo back the saved row
     const res = await fetch(`${cloud.url}/rest/v1/portfolio_state?on_conflict=id`, {
       method: "POST",
       headers: buildHeaders(cloud.key, {
@@ -161,7 +168,7 @@ window.AYAStore = (() => {
     });
 
     if (!res.ok) {
-      setLocalState(clean); // keep unsynced locally so user work is NEVER lost
+      setLocalState(clean);
       const txt = await res.text().catch(() => res.statusText);
       throw new Error(`فشل الحفظ في Supabase (رمز ${res.status}): ${txt.slice(0, 140)}`);
     }
@@ -169,10 +176,9 @@ window.AYAStore = (() => {
     const returned = await res.json().catch(() => []);
     if (!Array.isArray(returned) || !returned.length || !returned[0].updated_at) {
       setLocalState(clean);
-      throw new Error("لم يتم تأكيد الحفظ من قاعدة البيانات — يرجى مراجعة صلاحيات RLS في supabase-setup.sql");
+      throw new Error("لم يتم تأكيد الحفظ من قاعدة البيانات — يرجى تنفيذ supabase-setup.sql");
     }
 
-    // Confirmed saved in cloud!
     clean._meta.unsynced = false;
     setLocalState(clean);
     return { saved: "cloud", confirmed: true, updatedAt: returned[0].updated_at };
@@ -192,8 +198,8 @@ window.AYAStore = (() => {
     return { url: u, key: k };
   }
 
-  // Client-side WebP compression (fast & crisp on mobile)
-  function compressImage(file, maxDim = 1280, quality = 0.80) {
+  // Fast client-side WebP compression (optimized for mobile uploads)
+  function compressImage(file, maxDim = 1280, quality = 0.82) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onerror = () => reject(new Error("تعذّر قراءة الصورة"));
@@ -232,7 +238,7 @@ window.AYAStore = (() => {
   }
 
   async function uploadImage(file) {
-    const { blob, dataUrl } = await compressImage(file, 1280, 0.80);
+    const { blob, dataUrl } = await compressImage(file, 1280, 0.82);
     const cloud = getCloudConfig();
     if (!cloud.connected) {
       return { url: dataUrl, storage: "local" };
@@ -250,13 +256,36 @@ window.AYAStore = (() => {
 
     if (!res.ok) {
       const errTxt = await res.text().catch(() => res.statusText);
-      throw new Error(`فشل رفع الصورة إلى السحابة (رمز ${res.status}): ${errTxt.slice(0, 120)} — تأكد من تنفيذ supabase-setup.sql`);
+      throw new Error(`فشل رفع الصورة إلى السحابة (رمز ${res.status}): ${errTxt.slice(0, 120)}`);
     }
 
     return {
       url: `${cloud.url}/storage/v1/object/public/${cloud.bucket}/${name}`,
       storage: "cloud"
     };
+  }
+
+  // Parallel batch upload (3 concurrent uploads max so mobile stays blazing fast)
+  async function uploadImages(fileList, onProgress) {
+    const files = Array.from(fileList || []).filter((f) => f && f.type.startsWith("image/"));
+    if (!files.length) return [];
+    const results = new Array(files.length);
+    let completed = 0;
+    let cursor = 0;
+    const concurrency = Math.min(3, files.length);
+
+    async function worker() {
+      while (cursor < files.length) {
+        const idx = cursor++;
+        const r = await uploadImage(files[idx]);
+        results[idx] = r;
+        completed++;
+        if (onProgress) onProgress(completed, files.length);
+      }
+    }
+
+    await Promise.all(Array.from({ length: concurrency }, worker));
+    return results;
   }
 
   function getEffectivePassword(state) {
@@ -271,6 +300,7 @@ window.AYAStore = (() => {
     saveState,
     testCloud,
     uploadImage,
+    uploadImages,
     getEffectivePassword,
     resetDefaults: () => mergeWithDefaults(null)
   };
