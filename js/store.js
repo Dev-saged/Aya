@@ -1,5 +1,5 @@
 /* =====================================================================
-   AYA ELAGHA STUDIO — Global Real-Time Cloud Sync Engine v6 (Supabase)
+   AYA ELAGHA STUDIO — Global Real-Time Cloud Sync Engine v7 (Supabase)
    ===================================================================== */
 window.AYAStore = (() => {
   const STATE_KEY = "aya_cms_state_v3";
@@ -22,7 +22,6 @@ window.AYAStore = (() => {
     return Boolean(s && s.length > 20 && !s.includes("PUT_YOUR") && !s.includes("الصق"));
   }
 
-  // Supports BOTH new Supabase Publishable Keys (sb_publishable_...) AND legacy anon JWT (eyJ...)
   function buildHeaders(key, extra = {}) {
     const h = { apikey: key, ...extra };
     if (String(key).startsWith("eyJ")) {
@@ -128,12 +127,9 @@ window.AYAStore = (() => {
 
     try {
       const res = await fetch(
-        `${cloud.url}/rest/v1/portfolio_state?id=eq.main&select=data,updated_at&_t=${Date.now()}`,
+        `${cloud.url}/rest/v1/portfolio_state?id=eq.main&select=data,updated_at`,
         {
-          headers: buildHeaders(cloud.key, {
-            "Cache-Control": "no-cache, no-store, must-revalidate",
-            Pragma: "no-cache"
-          }),
+          headers: buildHeaders(cloud.key),
           cache: "no-store"
         }
       );
@@ -148,7 +144,6 @@ window.AYAStore = (() => {
         const cloudTs = Number(cloudState._meta?.updatedAt || Date.parse(rows[0].updated_at) || 0);
         const localTs = Number(local._meta?.updatedAt || 0);
 
-        // On admin only, protect unsynced local edits; on public site (forceCloud:true), ALWAYS trust cloud
         if (!opts.forceCloud && localTs > cloudTs && local._meta?.unsynced) {
           return { state: local, source: "local-unsynced", cloudUpdatedAt: rows[0].updated_at };
         }
@@ -164,13 +159,12 @@ window.AYAStore = (() => {
     }
   }
 
-  // Ultra-lightweight freshness ping (~50 bytes) for automatic cross-device live sync
   async function checkFreshness() {
     const cloud = getCloudConfig();
     if (!cloud.connected) return null;
     try {
       const res = await fetch(
-        `${cloud.url}/rest/v1/portfolio_state?id=eq.main&select=updated_at&_t=${Date.now()}`,
+        `${cloud.url}/rest/v1/portfolio_state?id=eq.main&select=updated_at`,
         { headers: buildHeaders(cloud.key), cache: "no-store" }
       );
       if (!res.ok) return null;
@@ -231,7 +225,7 @@ window.AYAStore = (() => {
     const u = sanitizeUrl(url);
     const k = String(key || "").trim();
     if (!u || !k) throw new Error("يرجى إدخال رابط Supabase والمفتاح.");
-    const res = await fetch(`${u}/rest/v1/portfolio_state?select=id,updated_at&limit=1&_t=${Date.now()}`, {
+    const res = await fetch(`${u}/rest/v1/portfolio_state?select=id,updated_at&limit=1`, {
       headers: buildHeaders(k),
       cache: "no-store"
     });
@@ -241,7 +235,6 @@ window.AYAStore = (() => {
     return { url: u, key: k };
   }
 
-  // Fast client-side WebP compression (optimized for mobile uploads)
   function compressImage(file, maxDim = 1280, quality = 0.82) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -331,7 +324,6 @@ window.AYAStore = (() => {
     return results;
   }
 
-  // Detect any local Base64 images trapped inside state JSON
   function countBase64Images(st) {
     let n = 0;
     const check = (u) => { if (typeof u === "string" && u.startsWith("data:image/")) n++; };
@@ -349,7 +341,6 @@ window.AYAStore = (() => {
     return await res.blob();
   }
 
-  // 1-Click Auto-Migrator: converts ALL trapped Base64 images into fast public Supabase Storage URLs
   async function migrateBase64ToCloud(st, onProgress) {
     const cloud = getCloudConfig();
     if (!cloud.connected) throw new Error("يرجى ربط Supabase أولاً.");
@@ -389,7 +380,6 @@ window.AYAStore = (() => {
     return done;
   }
 
-  // Simulates a brand-new laptop / incognito visitor to verify TRUE global visibility
   async function runPublicDiagnostic(currentState) {
     const cfg = window.AYA_CONFIG || {};
     const cfgUrl = sanitizeUrl(cfg.supabaseUrl || "");
@@ -407,7 +397,7 @@ window.AYAStore = (() => {
     if (testUrl && testKey) {
       try {
         const res = await fetch(
-          `${testUrl}/rest/v1/portfolio_state?id=eq.main&select=updated_at&_t=${Date.now()}`,
+          `${testUrl}/rest/v1/portfolio_state?id=eq.main&select=updated_at`,
           { headers: buildHeaders(testKey), cache: "no-store" }
         );
         if (res.ok) {
