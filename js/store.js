@@ -118,44 +118,71 @@ window.AYAStore = (() => {
     }
   }
 
+  async function readBody(res) {
+    const txt = await res.text().catch(() => "");
+    try { return { txt, json: txt ? JSON.parse(txt) : null }; } catch (_) { return { txt, json: null }; }
+  }
+
+  function describeHttpError(status, body) {
+    const msg = (body && body.json && (body.json.message || body.json.hint)) || (body && body.txt) || "";
+    return `${status}${msg ? " — " + String(msg).slice(0, 120) : ""}`;
+  }
+
+  async function rpc(cloud, fn, args) {
+    const res = await fetch(`${cloud.url}/rest/v1/rpc/${fn}`, {
+      method: "POST",
+      headers: buildHeaders(cloud.key, { "Content-Type": "application/json" }),
+      body: JSON.stringify(args),
+      cache: "no-store"
+    });
+    const body = await readBody(res);
+    return { ok: res.ok, status: res.status, body };
+  }
+
+  function rpcMissing(r) {
+    const code = r.body && r.body.json && r.body.json.code;
+    return r.status === 404 || code === "PGRST202" || code === "42883";
+  }
+
+  let secureMode = null;
+
   async function loadState(opts = {}) {
     const local = getLocalState();
     const cloud = getCloudConfig();
     if (!cloud.connected) {
-      return { state: local, source: "local", cloudUpdatedAt: null };
+      return { state: local, source: "local", cloudUpdatedAt: null, base: null };
     }
 
     try {
       const res = await fetch(
         `${cloud.url}/rest/v1/portfolio_state?id=eq.main&select=data,updated_at`,
-        {
-          headers: buildHeaders(cloud.key),
-          cache: "no-store"
-        }
+        { headers: buildHeaders(cloud.key), cache: "no-store" }
       );
 
       if (!res.ok) {
-        return { state: local, source: "cloud-error", error: `خطأ قراءة السحابة (${res.status})` };
+        const body = await readBody(res);
+        return { state: local, source: "cloud-error", base: local._meta?.base || null, error: `خطأ قراءة السحابة (${describeHttpError(res.status, body)})` };
       }
 
       const rows = await res.json();
       if (Array.isArray(rows) && rows.length && rows[0].data) {
+        const remoteAt = rows[0].updated_at;
         const cloudState = mergeWithDefaults(rows[0].data);
-        const cloudTs = Number(cloudState._meta?.updatedAt || Date.parse(rows[0].updated_at) || 0);
+        const cloudTs = Date.parse(remoteAt) || Number(cloudState._meta?.updatedAt || 0);
         const localTs = Number(local._meta?.updatedAt || 0);
 
-        if (!opts.forceCloud && localTs > cloudTs && local._meta?.unsynced) {
-          return { state: local, source: "local-unsynced", cloudUpdatedAt: rows[0].updated_at };
+        if (!opts.forceCloud && local._meta?.unsynced && localTs > cloudTs) {
+          return { state: local, source: "local-unsynced", cloudUpdatedAt: remoteAt, base: local._meta?.base || null };
         }
 
-        cloudState._meta = { updatedAt: cloudTs || Date.now(), unsynced: false };
+        cloudState._meta = { updatedAt: cloudTs || Date.now(), unsynced: false, base: remoteAt };
         setLocalState(cloudState);
-        return { state: cloudState, source: "cloud", cloudUpdatedAt: rows[0].updated_at };
+        return { state: cloudState, source: "cloud", cloudUpdatedAt: remoteAt, base: remoteAt };
       }
 
-      return { state: local, source: "cloud-empty", cloudUpdatedAt: null };
+      return { state: local, source: "cloud-empty", cloudUpdatedAt: null, base: null };
     } catch (err) {
-      return { state: local, source: "cloud-error", error: "تعذّر الاتصال بالسحابة" };
+      return { state: local, source: "cloud-error", base: local._meta?.base || null, error: "تعذّر الاتصال بالسحابة" };
     }
   }
 
@@ -175,15 +202,75 @@ window.AYAStore = (() => {
     }
   }
 
-  async function saveState(state) {
+  const sameVersion = (a, b) => Boolean(a && b && Math.floor(Date.parse(a)) === Math.floor(Date.parse(b)));
+
+  function conflictError(remoteAt) {
+    const e = new Error("يوجد تعديل أحدث من جهاز آخر — لم يُحفظ شيء حتى لا تُمسح صوره.");
+    e.code = "CONFLICT";
+    e.remoteAt = remoteAt || null;
+    return e;
+  }
+
+  // opts: { password, base, force }
+  async function saveState(state, opts = {}) {
     const clean = mergeWithDefaults(state);
     const now = Date.now();
-    clean._meta = { updatedAt: now, unsynced: true };
+    clean._meta = { updatedAt: now, unsynced: true, base: opts.base || null };
 
     const cloud = getCloudConfig();
     if (!cloud.connected) {
       setLocalState(clean);
       return { saved: "local", confirmed: false, fromConfigFile: false, updatedAt: new Date(now).toISOString() };
+    }
+
+    const payload = clone(clean);
+    payload._meta = { updatedAt: now, unsynced: false };
+
+    let r;
+    try {
+      r = await rpc(cloud, "save_portfolio", {
+        p_password: String(opts.password || ""),
+        p_data: (({ security, ...rest }) => rest)(payload),
+        p_base: opts.base || null,
+        p_force: Boolean(opts.force)
+      });
+    } catch (_) {
+      setLocalState(clean);
+      throw new Error("تعذّر الاتصال بالسحابة — حُفظ التعديل على هذا الجهاز وسيُرفع تلقائياً.");
+    }
+
+    if (r.ok) {
+      secureMode = true;
+      const updatedAt = typeof r.body.json === "string" ? r.body.json : new Date().toISOString();
+      clean._meta = { updatedAt: Date.parse(updatedAt) || now, unsynced: false, base: updatedAt };
+      setLocalState(clean);
+      return { saved: "cloud", confirmed: true, secure: true, fromConfigFile: cloud.fromConfigFile, updatedAt };
+    }
+
+    const msg = (r.body.json && r.body.json.message) || r.body.txt || "";
+    if (msg.includes("AYA409")) {
+      setLocalState(clean);
+      throw conflictError(msg.replace(/^.*AYA409\s*/, "").trim());
+    }
+    if (msg.includes("AYA401")) {
+      setLocalState(clean);
+      const e = new Error("كلمة المرور المحفوظة على هذا الجهاز لم تعد صحيحة — سجّلي الدخول من جديد.");
+      e.code = "AUTH";
+      throw e;
+    }
+    if (!rpcMissing(r)) {
+      setLocalState(clean);
+      throw new Error(`فشل الحفظ في Supabase (${describeHttpError(r.status, r.body)})`);
+    }
+
+    // وضع قديم: الدالة المحمية غير منشأة بعد (لم يُنفَّذ supabase-setup.sql v5)
+    secureMode = false;
+    if (!opts.force) {
+      const remoteAt = await checkFreshness();
+      if (remoteAt && !sameVersion(remoteAt, opts.base)) {
+        setLocalState(clean);
+        throw conflictError(remoteAt);
+      }
     }
 
     const res = await fetch(`${cloud.url}/rest/v1/portfolio_state?on_conflict=id`, {
@@ -192,17 +279,13 @@ window.AYAStore = (() => {
         "Content-Type": "application/json",
         Prefer: "resolution=merge-duplicates,return=representation"
       }),
-      body: JSON.stringify({
-        id: "main",
-        data: clean,
-        updated_at: new Date(now).toISOString()
-      })
+      body: JSON.stringify({ id: "main", data: payload, updated_at: new Date(now).toISOString() })
     });
 
     if (!res.ok) {
       setLocalState(clean);
-      const txt = await res.text().catch(() => res.statusText);
-      throw new Error(`فشل الحفظ في Supabase (رمز ${res.status}): ${txt.slice(0, 140)}`);
+      const body = await readBody(res);
+      throw new Error(`فشل الحفظ في Supabase (${describeHttpError(res.status, body)}) — نفّذي supabase-setup.sql`);
     }
 
     const returned = await res.json().catch(() => []);
@@ -211,15 +294,43 @@ window.AYAStore = (() => {
       throw new Error("لم يتم تأكيد الحفظ من قاعدة البيانات — يرجى تنفيذ supabase-setup.sql");
     }
 
-    clean._meta.unsynced = false;
+    const updatedAt = returned[0].updated_at;
+    clean._meta = { updatedAt: Date.parse(updatedAt) || now, unsynced: false, base: updatedAt };
     setLocalState(clean);
-    return {
-      saved: "cloud",
-      confirmed: true,
-      fromConfigFile: cloud.fromConfigFile,
-      updatedAt: returned[0].updated_at
-    };
+    return { saved: "cloud", confirmed: true, secure: false, fromConfigFile: cloud.fromConfigFile, updatedAt };
   }
+
+  // يرجع { ok, secure } — التحقق على الخادم متى توفرت الدالة المحمية
+  async function verifyPassword(pw, state) {
+    const cloud = getCloudConfig();
+    if (cloud.connected) {
+      try {
+        const r = await rpc(cloud, "verify_admin", { p_password: String(pw || "") });
+        if (r.ok) {
+          secureMode = true;
+          return { ok: r.body.json === true, secure: true };
+        }
+        if (rpcMissing(r)) secureMode = false;
+      } catch (_) {
+        if (secureMode) return { ok: false, secure: true, offline: true };
+      }
+    }
+    return { ok: String(pw || "") === getEffectivePassword(state), secure: false };
+  }
+
+  async function changePassword(oldPw, newPw) {
+    const cloud = getCloudConfig();
+    if (!cloud.connected) return { secure: false };
+    const r = await rpc(cloud, "change_admin_password", { p_old: String(oldPw || ""), p_new: String(newPw || "") });
+    if (r.ok) return { secure: true };
+    if (rpcMissing(r)) return { secure: false };
+    const msg = (r.body.json && r.body.json.message) || r.body.txt || "";
+    if (msg.includes("AYA401")) throw new Error("كلمة المرور الحالية غير صحيحة.");
+    if (msg.includes("AYA422")) throw new Error("كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل.");
+    throw new Error(`فشل تغيير كلمة المرور (${describeHttpError(r.status, r.body)})`);
+  }
+
+  const isSecure = () => secureMode;
 
   async function testCloud(url, key) {
     const u = sanitizeUrl(url);
@@ -281,7 +392,8 @@ window.AYAStore = (() => {
       method: "POST",
       headers: buildHeaders(cloud.key, {
         "Content-Type": "image/webp",
-        "x-upsert": "true"
+        "Cache-Control": "max-age=31536000",
+        "x-upsert": "false"
       }),
       body: blob
     });
@@ -389,6 +501,7 @@ window.AYAStore = (() => {
     let publicReadOk = false;
     let cloudUpdatedAt = null;
     let publicReadError = "";
+    let secureReady = false;
 
     const active = getCloudConfig();
     const testUrl = configReady ? cfgUrl : active.url;
@@ -406,8 +519,12 @@ window.AYAStore = (() => {
           cloudUpdatedAt = rows[0]?.updated_at || null;
           if (!publicReadOk) publicReadError = "الجدول فارغ بعد — اضغطي «تأكيد الحفظ ☁» لرفع بياناتك.";
         } else {
-          publicReadError = `رفض القراءة برمز ${res.status} — نفّذي supabase-setup.sql`;
+          const body = await readBody(res);
+          publicReadError = `رفض القراءة (${describeHttpError(res.status, body)}) — نفّذي supabase-setup.sql`;
         }
+        const probe = await rpc({ url: testUrl, key: testKey }, "verify_admin", { p_password: "" });
+        secureReady = probe.ok;
+        if (probe.ok) secureMode = true;
       } catch (_) {
         publicReadError = "تعذّر الوصول إلى خادم Supabase.";
       }
@@ -423,7 +540,8 @@ window.AYAStore = (() => {
       cloudUpdatedAt,
       publicReadError,
       base64Count,
-      allGoodForEveryone: configReady && publicReadOk && base64Count === 0
+      secureReady,
+      allGoodForEveryone: configReady && publicReadOk && base64Count === 0 && secureReady
     };
   }
 
@@ -445,6 +563,9 @@ window.AYAStore = (() => {
     migrateBase64ToCloud,
     runPublicDiagnostic,
     getEffectivePassword,
+    verifyPassword,
+    changePassword,
+    isSecure,
     resetDefaults: () => mergeWithDefaults(null)
   };
 })();

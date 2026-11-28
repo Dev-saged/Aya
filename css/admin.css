@@ -338,7 +338,7 @@ textarea{resize:vertical;min-height:84px}
 }
 .radar-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .radar-head h3{margin:0;font:700 18px var(--f-display);color:var(--gold-2)}
-.radar-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.radar-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 .radar-item{
   padding:14px 16px;border-radius:16px;border:1px solid var(--line);
   background:rgba(23,7,12,.6);display:grid;gap:5px;

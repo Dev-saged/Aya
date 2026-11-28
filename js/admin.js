@@ -38,14 +38,16 @@
   }
 
   /* ---------- Confirmed Cloud Save Helper ---------- */
-  async function persist(msg = "تم الحفظ بنجاح ✦") {
+  const adminPw = () => sessionStorage.getItem(AUTH_SESSION) || localStorage.getItem(AUTH_LOCAL) || "";
+
+  async function persist(msg = "تم الحفظ بنجاح ✦", force = false) {
     const badge = $("#syncBadge");
     if (badge) {
       badge.className = "sync-badge local";
       badge.innerHTML = "<i></i> جاري الحفظ والتأكيد...";
     }
     try {
-      const res = await Store.saveState(state);
+      const res = await Store.saveState(state, { password: adminPw(), base: lastSavedAt, force });
       lastSavedAt = res.updatedAt;
       updateSyncBadge(res.confirmed ? "confirmed" : "local");
       if (res.saved === "cloud" && res.confirmed) {
@@ -57,9 +59,30 @@
       return true;
     } catch (err) {
       updateSyncBadge("error");
+      if (err.code === "CONFLICT") return resolveConflict(msg);
+      if (err.code === "AUTH") {
+        toast(err.message, true);
+        signOut();
+        return false;
+      }
       toast(err.message || "فشل الحفظ السحابي!", true);
       return false;
     }
+  }
+
+  // جهاز آخر حفظ نسخة أحدث: إما تحميلها (آمن) أو استبدالها بتعديلات هذا الجهاز
+  async function resolveConflict(msg) {
+    const loadNewer = confirm("يوجد تعديل أحدث محفوظ من جهاز آخر (قد يحتوي صوراً جديدة).\n\nموافق = تحميل النسخة الأحدث (موصى به)\nإلغاء = استبدالها بتعديلات هذا الجهاز");
+    if (loadNewer) {
+      const { state: loaded, cloudUpdatedAt } = await Store.loadState({ forceCloud: true });
+      state = loaded;
+      lastSavedAt = cloudUpdatedAt || null;
+      renderAll();
+      updateSyncBadge("confirmed");
+      toast("تم تحميل أحدث نسخة من السحابة — أعيدي تعديلك عليها ✓");
+      return false;
+    }
+    return persist(msg, true);
   }
 
   function getConfigSnippet() {
@@ -136,7 +159,15 @@
     rcv.textContent = d.configReady ? "جاهز للجميع ✓" : "ناقص المفتاح — لن يظهر على اللابتوب!";
 
     rd.className = `radar-item ${d.publicReadOk ? "ok" : "warn"}`;
-    rdv.textContent = d.publicReadOk ? "قراءة وكتابة مباشرة ✓" : (d.publicReadError || "غير متصل");
+    rdv.textContent = d.publicReadOk ? "قراءة عامة سريعة ✓" : (d.publicReadError || "غير متصل");
+
+    const rs = $("#radSecure"), rsv = $("#radSecureVal");
+    if (rs) {
+      rs.className = `radar-item ${d.secureReady ? "ok" : "warn"}`;
+      rsv.textContent = d.secureReady
+        ? "محمية بكلمة مرور على الخادم + منع تعارض الأجهزة ✓"
+        : "غير مفعّلة — نفّذي supabase-setup.sql (v5) في Supabase";
+    }
 
     ri.className = `radar-item ${d.base64Count === 0 ? "ok" : "warn"}`;
     riv.textContent = d.base64Count === 0
@@ -163,9 +194,15 @@
     });
   }
 
-  function isLoggedIn() {
-    const expected = Store.getEffectivePassword(state);
-    return sessionStorage.getItem(AUTH_SESSION) === expected || localStorage.getItem(AUTH_LOCAL) === expected;
+  async function isLoggedIn() {
+    const pw = adminPw();
+    if (!pw) return false;
+    const r = await Store.verifyPassword(pw, state);
+    if (!r.ok && !r.offline) {
+      sessionStorage.removeItem(AUTH_SESSION);
+      localStorage.removeItem(AUTH_LOCAL);
+    }
+    return r.ok;
   }
 
   function signOut() {
@@ -186,8 +223,14 @@
       return;
     }
     const entered = $("#pw").value;
-    const expected = Store.getEffectivePassword(state);
-    if (entered === expected) {
+    if (loginBtn) loginBtn.disabled = true;
+    const check = await Store.verifyPassword(entered, state).catch(() => ({ ok: false }));
+    if (loginBtn) loginBtn.disabled = false;
+    if (check.offline) {
+      $("#loginErr").textContent = "تعذّر الاتصال بالسحابة للتحقق — تأكدي من الإنترنت.";
+      return;
+    }
+    if (check.ok) {
       if ($("#rememberMe").checked) localStorage.setItem(AUTH_LOCAL, entered);
       else sessionStorage.setItem(AUTH_SESSION, entered);
       $("#loginErr").textContent = "";
@@ -725,12 +768,25 @@
   $("#pwChangeForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const p1 = $("#newPw1").value.trim(), p2 = $("#newPw2").value.trim();
-    if (p1.length < 4) return toast("كلمة المرور يجب أن تكون 4 أحرف على الأقل", true);
+    if (p1.length < 6) return toast("كلمة المرور يجب أن تكون 6 أحرف على الأقل", true);
     if (p1 !== p2) return toast("كلمتا المرور غير متطابقتين", true);
+    const storeNewPw = () => {
+      if (localStorage.getItem(AUTH_LOCAL)) localStorage.setItem(AUTH_LOCAL, p1);
+      else sessionStorage.setItem(AUTH_SESSION, p1);
+    };
+    try {
+      const r = await Store.changePassword(adminPw(), p1);
+      if (r.secure) {
+        storeNewPw();
+        e.target.reset();
+        return toast("تم تغيير كلمة المرور على الخادم لكل الأجهزة ✦");
+      }
+    } catch (err) {
+      return toast(err.message, true);
+    }
     state.security = state.security || {};
     state.security.password = p1;
-    if (localStorage.getItem(AUTH_LOCAL)) localStorage.setItem(AUTH_LOCAL, p1);
-    else sessionStorage.setItem(AUTH_SESSION, p1);
+    storeNewPw();
     e.target.reset();
     await persist("تم تغيير كلمة المرور بنجاح ✦");
   });
@@ -799,7 +855,7 @@
     if ($("#projModal").classList.contains("open") || $("#catModal").classList.contains("open")) return;
     const remoteTs = await Store.checkFreshness();
     if (remoteTs && remoteTs !== lastSavedAt && !state._meta?.unsynced) {
-      const { state: loaded, cloudUpdatedAt } = await Store.loadState();
+      const { state: loaded, cloudUpdatedAt } = await Store.loadState({ forceCloud: true });
       state = loaded;
       lastSavedAt = cloudUpdatedAt || remoteTs;
       renderAll();
@@ -819,15 +875,15 @@
     loginBtn.disabled = true;
     loginBtn.textContent = "جاري الاتصال بالسحابة...";
   }
-  Store.loadState().then(async ({ state: loaded, source, cloudUpdatedAt, error }) => {
+  Store.loadState().then(async ({ state: loaded, source, cloudUpdatedAt, base, error }) => {
     state = loaded;
-    lastSavedAt = cloudUpdatedAt || null;
+    lastSavedAt = source === "local-unsynced" ? (base || null) : (cloudUpdatedAt || null);
     stateReady = true;
     if (loginBtn) {
       loginBtn.disabled = false;
       loginBtn.textContent = "دخول للوحة التحكم";
     }
-    if (isLoggedIn()) {
+    if (await isLoggedIn()) {
       enterDashboard();
       if (source === "local-unsynced") {
         toast("توجد تعديلات غير متزامنة — جاري رفعها وتأكيدها الآن...");

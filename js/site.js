@@ -589,6 +589,14 @@
   });
   setInterval(checkCloudFreshness, 15000);
 
+  // إعادة محاولة واحدة للصورة عند انقطاع الشبكة المؤقت
+  document.addEventListener("error", (e) => {
+    const t = e.target;
+    if (!t || t.tagName !== "IMG" || t.dataset.retried || !/^https?:/.test(t.src)) return;
+    t.dataset.retried = "1";
+    setTimeout(() => { t.src = t.src + (t.src.includes("?") ? "&" : "?") + "r=" + Date.now(); }, 1500);
+  }, true);
+
   /* ---------- Cloud-First Boot (Zero Flash of Fake Default Projects) ---------- */
   const cloudCfg = window.AYAStore.getCloudConfig();
   applyLang();
